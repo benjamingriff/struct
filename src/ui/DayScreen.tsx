@@ -162,15 +162,16 @@ export function DayScreen() {
 
   // One gradient behind header and list. Each item's centre takes its time's sky colour;
   // above the first item the sky runs back an hour so the header is part of the sweep.
-  const stops: Stop[] = [];
-  let firstAt: Minutes | null = null;
+  // Sorted by y because a reused key can briefly keep a stale position after a re-layout,
+  // and the native gradient needs ascending locations.
+  const anchors: (Stop & { at: Minutes })[] = [];
   for (const it of items) {
     const l = layouts.current.get(it.key);
-    if (it.at === undefined || !l) continue;
-    if (firstAt === null) firstAt = it.at;
-    stops.push({ y: headerH + l.y + l.h / 2 - scrollY, color: skyAt(it.at) });
+    if (it.at !== undefined && l) anchors.push({ y: headerH + l.y + l.h / 2 - scrollY, color: skyAt(it.at), at: it.at });
   }
-  if (firstAt !== null && stops[0].y > 0) stops.unshift({ y: 0, color: skyAt(firstAt - 60) });
+  anchors.sort((a, b) => a.y - b.y);
+  const stops: Stop[] = anchors;
+  if (anchors.length && anchors[0].y > 0) stops.unshift({ y: 0, color: skyAt(anchors[0].at - 60) });
   // Paint the stops that fall on screen exactly, with the colours at the two screen edges.
   const fallback = skyAt(Math.max(now, plan.wake));
   const inside = stops.filter((st) => st.y > 0 && st.y < screenH);
@@ -217,7 +218,7 @@ export function DayScreen() {
           <View style={styles.preview}>
             <PreviewButton text="−1h" onPress={() => nudge(-60)} />
             <PreviewButton text="−15m" onPress={() => nudge(-15)} />
-            <Text style={[styles.previewTime, headerDark && { color: '#fff' }]}>{formatClock(now)}</Text>
+            <Text style={styles.previewTime}>{formatClock(now)}</Text>
             <PreviewButton text="+15m" onPress={() => nudge(15)} />
             <PreviewButton text="+1h" onPress={() => nudge(60)} />
             <PreviewButton text="Live" onPress={() => setPreview(null)} on={preview === null} />
@@ -271,7 +272,11 @@ const styles = StyleSheet.create({
   dateWrap: { flex: 1, alignItems: 'center', paddingHorizontal: 8 },
   date: { fontFamily: fonts.serif, fontSize: 26, lineHeight: 32, color: colors.ink, letterSpacing: -0.26 },
   preview: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
-  previewTime: { fontFamily: fonts.bold, fontSize: 15, color: colors.ink, minWidth: 48, textAlign: 'center', fontVariant: ['tabular-nums'] },
+  // Sits on its own light pill so it reads on any part of the sky.
+  previewTime: {
+    fontFamily: fonts.bold, fontSize: 15, color: colors.ink, minWidth: 56, textAlign: 'center', fontVariant: ['tabular-nums'],
+    backgroundColor: 'rgba(255,255,255,0.85)', borderRadius: 12, overflow: 'hidden', paddingVertical: 3, paddingHorizontal: 6,
+  },
   pbtn: { backgroundColor: 'rgba(255,255,255,0.85)', borderRadius: 12, paddingHorizontal: 9, height: 26, justifyContent: 'center' },
   pbtnOn: { backgroundColor: colors.accent },
   pbtnText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.ink },
