@@ -81,8 +81,9 @@ export function buildDay(plan: DayPlan, now: Minutes): DayView {
 }
 
 /**
- * Move a block to the first free slot after now that fits its length, starting on a
- * 5-minute boundary. Returns the updated blocks, or null if nothing fits before bedtime.
+ * Move a block to the first free slot after now that fits its length. The search starts
+ * at now rounded up to 5 minutes; a slot after another block starts when that block ends.
+ * Returns the updated blocks, or null if nothing fits before bedtime.
  */
 export function moveLater(plan: DayPlan, id: string, now: Minutes): Block[] | null {
   const target = plan.blocks.find((b) => b.id === id);
