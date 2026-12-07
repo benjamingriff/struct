@@ -1,0 +1,426 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>struct day prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Inter:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #141218;
+    --ink-2: #2A2730;
+    --muted: #6B6773;
+    --faint: #8A8692;
+    --accent: #5B3FC4;
+    --accent-soft: #EEE9FC;
+    --accent-line: #9C86EC;
+    --flat: #F7F6FA;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: #000;
+    color: #fff;
+    font-family: Inter, system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: flex-start;
+    gap: 32px;
+    padding: 24px 16px;
+  }
+
+  /* ---------- Controls (outside the phone) ---------- */
+  .controls { width: 300px; max-width: 100%; display: flex; flex-direction: column; gap: 18px; }
+  .controls h1 { font-size: 15px; font-weight: 700; margin: 0; }
+  .ctl { display: flex; flex-direction: column; gap: 8px; }
+  .ctl label { font-size: 12px; font-weight: 600; color: #9a9a9a; }
+  .time-readout { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; accent-color: #fff; }
+  .seg { display: flex; background: #1a1a1a; border-radius: 10px; padding: 3px; }
+  .seg button {
+    flex: 1; border: 0; background: transparent; color: #9a9a9a;
+    font: 600 13px Inter, sans-serif; padding: 8px 6px; border-radius: 8px; cursor: pointer;
+  }
+  .seg button.on { background: #fff; color: #000; }
+  .row { display: flex; gap: 8px; }
+  .btn {
+    border: 1px solid #333; background: #000; color: #fff; border-radius: 10px;
+    font: 600 13px Inter, sans-serif; padding: 9px 12px; cursor: pointer; flex: 1;
+  }
+  .hint { font-size: 12px; line-height: 17px; color: #9a9a9a; margin: 0; }
+
+  /* ---------- Phone ---------- */
+  .phone {
+    width: 393px; height: 852px; max-width: 100%;
+    border-radius: 52px; overflow: hidden; position: relative;
+    box-shadow: 0 0 0 10px #1c1c1e, 0 0 0 11px #333;
+    display: flex; flex-direction: column;
+    color: var(--ink);
+    background: var(--flat);
+    flex-shrink: 0;
+  }
+  .top { flex-shrink: 0; }
+  .status {
+    height: 54px; display: flex; align-items: center; justify-content: space-between;
+    padding: 6px 34px 0 50px; font: 600 17px Inter, sans-serif; font-variant-numeric: tabular-nums;
+  }
+  .status svg { display: block; }
+  .header { display: flex; flex-direction: column; gap: 10px; padding: 8px 16px 10px; }
+  .hrow { display: flex; align-items: center; justify-content: space-between; }
+  .circ {
+    width: 36px; height: 36px; border-radius: 18px; background: #fff; flex-shrink: 0;
+    box-shadow: 0 1px 2px #1412180A, 0 4px 12px #1412180D;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .circ.dark { background: var(--ink); }
+  .toggle { display: flex; padding: 3px; border-radius: 18px; background: #ECEAF1; }
+  .toggle div {
+    width: 72px; height: 28px; border-radius: 14px; display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 600; color: var(--muted);
+  }
+  .toggle .on { background: #fff; color: var(--ink); font-weight: 700; box-shadow: 0 1px 2px #14121814, 0 2px 6px #1412180F; }
+  .date { font-family: 'DM Serif Display', serif; font-size: 26px; line-height: 32px; letter-spacing: -0.01em; white-space: nowrap; transition: color .4s; }
+
+  .scroller { flex: 1; overflow-y: auto; scrollbar-width: none; }
+  .scroller::-webkit-scrollbar { display: none; }
+  .content {
+    min-height: 100%; padding: 4px 16px 24px;
+    display: flex; flex-direction: column; gap: 3px;
+  }
+
+  /* timeline pieces */
+  .lbl { padding-left: 4px; font-size: 13px; line-height: 15px; font-weight: 600; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .lbl.now { color: var(--accent); font-weight: 700; }
+  .card {
+    display: flex; align-items: center; gap: 10px; background: #fff; border-radius: 14px;
+    box-shadow: 0 1px 2px #1412180A, 0 6px 16px #1412180D; padding: 8px 12px 8px 14px;
+  }
+  .card .name { flex: 1; display: flex; align-items: baseline; gap: 7px; min-width: 0; }
+  .title { font-size: 15px; line-height: 20px; font-weight: 600; white-space: nowrap; }
+  .dur { font-size: 14px; line-height: 20px; font-weight: 500; color: var(--muted); }
+  .ic { width: 28px; height: 28px; border-radius: 14px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .chk {
+    width: 24px; height: 24px; border-radius: 12px; border: 1.6px solid var(--ink); flex-shrink: 0;
+    background: transparent; padding: 0; cursor: pointer; display: flex; align-items: center; justify-content: center;
+  }
+  .chk.done { background: var(--ink); border-color: var(--ink); }
+  .card.active { flex-direction: column; align-items: stretch; gap: 7px; border: 1.5px solid var(--accent-line); padding: 6.5px 10.5px 8.5px 12.5px; box-shadow: 0 1px 2px #1412180A, 0 8px 20px #5B3FC41F; }
+  .card.active .line { display: flex; align-items: center; gap: 10px; }
+  .left { font-size: 13px; font-weight: 700; color: var(--accent); white-space: nowrap; }
+  .bar { height: 4px; border-radius: 2px; background: var(--accent-soft); }
+  .bar div { height: 4px; border-radius: 2px; background: var(--accent-line); }
+
+  .gap.fill { flex: 1; height: auto; min-height: 22px; align-items: stretch; }
+  .gap.fill span { align-self: center; }
+  .gap.fill .dots { height: auto; }
+  .gap { display: flex; align-items: center; gap: 10px; height: 22px; padding-left: 12px; font-size: 13px; font-weight: 500; color: var(--muted); }
+  .dots { width: 4px; height: 18px; flex-shrink: 0; background: radial-gradient(circle, #A9A4B3 1.5px, transparent 1.6px) 0 0 / 4px 6px repeat-y; }
+  .nowrow { display: flex; align-items: center; gap: 8px; height: 30px; padding-left: 4px; font-size: 13px; font-weight: 500; color: var(--muted); }
+  .pill { background: var(--accent); color: #fff; font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 10px; font-variant-numeric: tabular-nums; }
+  .marker { display: flex; align-items: center; gap: 8px; height: 30px; padding-left: 2px; font-size: 13px; font-weight: 700; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+
+  /* on-dark variants, applied per element where the sky is dark */
+  .dk.lbl, .dk.marker { color: #F2EFFB; }
+  .dk.lbl.now { color: #D9CEFF; }
+  .dk.gap, .dk.nowrow { color: #C9C2EA; }
+  .dk .dots { background-image: radial-gradient(circle, #8C84B8 1.5px, transparent 1.6px); }
+
+  /* earlier section */
+  .earlier { display: flex; flex-direction: column; gap: 4px; padding-bottom: 10px; }
+  .esum {
+    display: flex; align-items: center; gap: 10px; padding: 9px 12px 9px 12px; border-radius: 14px;
+    background: rgba(255,255,255,.8); border: 0; width: 100%; cursor: pointer; font: inherit; color: inherit; text-align: left;
+  }
+  .stack { display: flex; }
+  .stack .ic { width: 24px; height: 24px; border: 2px solid #fff; margin-left: -7px; }
+  .stack .ic:first-child { margin-left: 0; }
+  .esum .t { flex: 1; font-size: 14px; font-weight: 600; }
+  .esum .t span { color: var(--muted); font-weight: 500; }
+  .chev { transition: transform .2s; }
+  .chev.open { transform: rotate(180deg); }
+  .prow {
+    display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 12px 0 14px; border-radius: 12px;
+    background: rgba(255,255,255,.74);
+  }
+  .prow .pt { width: 76px; flex-shrink: 0; font-size: 12px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .prow .title { flex: 1; font-size: 14px; }
+  .prow.done .title { color: var(--faint); text-decoration: line-through; }
+  .prow .ic { width: 24px; height: 24px; }
+  .prow .chk { width: 22px; height: 22px; }
+  .donecount { display: flex; align-items: center; gap: 6px; padding: 2px 4px 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
+  .dk.donecount { color: #C9C2EA; }
+  .missed .lbl { color: #B8497A; }
+  .act { border: 0; cursor: pointer; font: 700 12px Inter, sans-serif; border-radius: 12px; height: 26px; padding: 0 10px; flex-shrink: 0; }
+  .act.later { background: var(--ink); color: #fff; }
+  .act.x { background: #ECEAF1; color: var(--ink); width: 26px; padding: 0; font-size: 15px; }
+</style>
+</head>
+<body>
+
+<div class="phone" id="phone">
+  <div class="top" id="top">
+    <div class="status" id="status">
+      <span id="clock">12:50</span>
+      <svg width="78" height="14" viewBox="0 0 78 14" id="sicons"><g fill="currentColor"><rect x="0" y="9" width="3" height="5" rx="1"/><rect x="5" y="6" width="3" height="8" rx="1"/><rect x="10" y="3" width="3" height="11" rx="1"/><rect x="15" y="0" width="3" height="14" rx="1"/><path d="M32 3.5a10 10 0 0 1 13 0l-1.6 1.7a7.6 7.6 0 0 0-9.8 0zM35 6.8a5.6 5.6 0 0 1 7 0L38.5 10.5z"/><rect x="52" y="1" width="23" height="12" rx="3.5" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".5"/><rect x="54" y="3" width="19" height="8" rx="2"/><rect x="76" y="5" width="1.6" height="4" rx=".8" opacity=".5"/></g></svg>
+    </div>
+    <div class="header">
+      <div class="hrow">
+        <div class="circ"><svg width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="6.5" r="3" fill="none" stroke="#141218" stroke-width="1.6"/><path d="M3.5 15.5c.8-2.8 3-4.2 5.5-4.2s4.7 1.4 5.5 4.2" fill="none" stroke="#141218" stroke-width="1.6" stroke-linecap="round"/></svg></div>
+        <div class="toggle"><div class="on">Day</div><div>Week</div></div>
+        <div class="circ dark"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M8 2v12M2 8h12" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg></div>
+      </div>
+      <div class="hrow">
+        <div class="circ"><svg width="10" height="16" viewBox="0 0 10 16"><path d="M7.5 2L2 8l5.5 6" fill="none" stroke="#141218" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <div class="date" id="date">Tuesday 1 December</div>
+        <div class="circ"><svg width="10" height="16" viewBox="0 0 10 16"><path d="M2.5 2L8 8l-5.5 6" fill="none" stroke="#141218" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      </div>
+    </div>
+  </div>
+  <div class="scroller" id="scroller"><div class="content" id="content"></div></div>
+</div>
+
+<div class="controls">
+  <h1>struct · day prototype</h1>
+  <div class="ctl">
+    <label for="time">Time of day</label>
+    <div class="time-readout" id="readout">12:50</div>
+    <input type="range" id="time" min="360" max="1380" step="5" value="770">
+    <div class="row">
+      <button class="btn" id="play">Play day</button>
+      <button class="btn" id="reset">Reset</button>
+    </div>
+  </div>
+  <div class="ctl">
+    <label>Earlier today</label>
+    <div class="seg" id="mode">
+      <button data-v="all" class="on">Everything, folded</button>
+      <button data-v="open">Unfinished only</button>
+    </div>
+  </div>
+  <div class="ctl">
+    <label>Background</label>
+    <div class="seg" id="bg">
+      <button data-v="gradient" class="on">Day gradient</button>
+      <button data-v="flat">Flat</button>
+    </div>
+  </div>
+  <p class="hint">Drag the time or press Play. Tap a circle to tick a task off. Admin is left undone on purpose, so it shows up as missed. In "Unfinished only", missed tasks get Later (moves to the next free slot that fits) and ×.</p>
+</div>
+
+<script>
+// Icons per chunk, matching the Paper designs.
+const ICONS = {
+  run:   '<svg width="16" height="16" viewBox="0 0 18 18"><circle cx="11.5" cy="3" r="1.6" fill="none" stroke="C" stroke-width="1.5"/><path d="M5 8.5l3-2.5 3 1.5 1.5 3 2.5.5M8 6l-1 4.5 3 2-1 3.5M7 10.5l-3 4.5" fill="none" stroke="C" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  laptop:'<svg width="16" height="16" viewBox="0 0 18 18"><rect x="2.5" y="3.5" width="13" height="8.5" rx="1.5" fill="none" stroke="C" stroke-width="1.5"/><path d="M1 14.5h16" fill="none" stroke="C" stroke-width="1.5" stroke-linecap="round"/></svg>',
+  mail:  '<svg width="16" height="16" viewBox="0 0 18 18"><rect x="2" y="4" width="14" height="10" rx="2" fill="none" stroke="C" stroke-width="1.5"/><path d="M2.5 5l6.5 5 6.5-5" fill="none" stroke="C" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  bowl:  '<svg width="16" height="16" viewBox="0 0 18 18"><path d="M2 9h14a7 7 0 0 1-14 0zM6 6c0-1 1-1 1-2s-1-1-1-2M10 6c0-1 1-1 1-2s-1-1-1-2" fill="none" stroke="C" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  paw:   '<svg width="14" height="14" viewBox="0 0 18 18"><g fill="C"><ellipse cx="9" cy="12" rx="3.6" ry="3"/><ellipse cx="4" cy="8" rx="1.6" ry="2"/><ellipse cx="14" cy="8" rx="1.6" ry="2"/><ellipse cx="6.8" cy="4.2" rx="1.6" ry="2"/><ellipse cx="11.2" cy="4.2" rx="1.6" ry="2"/></g></svg>',
+  pot:   '<svg width="16" height="16" viewBox="0 0 18 18"><path d="M2.5 8h13v4a3 3 0 0 1-3 3h-7a3 3 0 0 1-3-3zM1 8h1.5M15.5 8H17M6 5.5V4M9 5.5V3M12 5.5V4" fill="none" stroke="C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+};
+const SUN  = '<div class="ic" style="background:#FDEBD3"><svg width="18" height="18" viewBox="0 0 18 18"><path d="M4 12.5a5 5 0 0 1 10 0M1.5 12.5h15M9 2.5v2.2M3.4 6.4l1.4 1.4M14.6 6.4l-1.4 1.4M5.5 15.5h7" fill="none" stroke="#C9731F" stroke-width="1.6" stroke-linecap="round"/></svg></div>';
+const MOON = '<div class="ic" style="background:#E6E2F7"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M13.5 10A6 6 0 0 1 6 2.5a6 6 0 1 0 7.5 7.5z" fill="none" stroke="#5B4FA8" stroke-width="1.6" stroke-linejoin="round"/></svg></div>';
+const TICK = c => `<svg width="11" height="9" viewBox="0 0 12 10"><path d="M1.5 5.2l3 3 6-6.4" fill="none" stroke="${c}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+const WAKE = 390, BED = 1350; // 6:30, 22:30
+
+// willDo: whether the simulated user ticks it off once it's over (Admin gets skipped).
+const SEED = [
+  { id: 'run',    title: 'Morning run', start: 420,  end: 465,  icon: 'run',    bg: '#FCE6DE', fg: '#C0573A', willDo: true },
+  { id: 'deep',   title: 'Deep work',   start: 480,  end: 600,  icon: 'laptop', bg: '#E4E8FB', fg: '#4357B8', willDo: true },
+  { id: 'admin',  title: 'Admin',       start: 600,  end: 630,  icon: 'mail',   bg: '#FCE7F0', fg: '#B8497A', willDo: false },
+  { id: 'lunch',  title: 'Lunch',       start: 750,  end: 795,  icon: 'bowl',   bg: '#E9E1FA', fg: '#6E4FC9', willDo: true },
+  { id: 'walk',   title: 'Walk Loic',   start: 1050, end: 1080, icon: 'paw',    bg: '#EAF4EC', fg: '#3F8A55', willDo: true },
+  { id: 'dinner', title: 'Dinner prep', start: 1095, end: 1135, icon: 'pot',    bg: '#FDF6E1', fg: '#A67C12', willDo: true },
+];
+
+// Sky colour through the day. Brightness peaks at midday and falls away either side.
+// The two darks differ: mornings start in cool pre-dawn navy, evenings end in violet night.
+const SKY = [
+  [360,  '#1C2544'], [400, '#33406A'], [435, '#7C7A9E'], [465, '#D9A79A'], [500, '#F4CDB0'],
+  [570,  '#FAE6CF'], [660, '#FFF6E8'], [720, '#FFFCF5'], [800, '#FFF7EA'], [930, '#FBEBD5'],
+  [1020, '#F6D6BC'], [1080, '#EDB7A6'], [1140, '#C08FB0'], [1200, '#7D67A3'], [1270, '#463A7A'],
+  [1340, '#28204A'], [1380, '#1B1533'],
+];
+
+let state;
+function reset() {
+  state = { now: 770, tasks: SEED.map(t => ({ ...t })), override: {}, removed: new Set(), earlierOpen: false, mode: state?.mode || 'all', bg: state?.bg || 'gradient' };
+}
+
+const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const mix = (a, b, t) => '#' + hex(a).map((v, i) => Math.round(v + (hex(b)[i] - v) * t).toString(16).padStart(2, '0')).join('');
+function sky(m) {
+  if (m <= SKY[0][0]) return SKY[0][1];
+  for (let i = 1; i < SKY.length; i++) {
+    if (m <= SKY[i][0]) { const [m0, c0] = SKY[i - 1], [m1, c1] = SKY[i]; return mix(c0, c1, (m - m0) / (m1 - m0)); }
+  }
+  return SKY[SKY.length - 1][1];
+}
+// Rough perceived lightness; below this the text flips to light.
+const isDark = c => { const [r, g, b] = hex(c); return (0.299 * r + 0.587 * g + 0.114 * b) < 150; };
+
+const fmt = m => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
+const dur = m => { const h = Math.floor(m / 60), r = m % 60; return h && r ? `${h}h ${r}m` : h ? `${h}h` : `${r}m`; };
+const isDone = t => state.override[t.id] ?? (t.willDo && t.end <= state.now);
+const icon = (t, size) => `<div class="ic" style="background:${t.bg}${size ? `;width:${size}px;height:${size}px` : ''}">${ICONS[t.icon].replaceAll('"C"', `"${t.fg}"`)}</div>`;
+const check = t => `<button class="chk ${isDone(t) ? 'done' : ''}" data-tick="${t.id}" aria-label="Tick off ${t.title}">${isDone(t) ? TICK('#fff') : ''}</button>`;
+
+function render() {
+  const now = state.now;
+  const live = state.tasks.filter(t => !state.removed.has(t.id)).sort((a, b) => a.start - b.start);
+  const past = live.filter(t => t.end <= now);
+  const upcoming = live.filter(t => t.end > now);
+  const doneCount = past.filter(isDone).length, openPast = past.filter(t => !isDone(t));
+  let h = '';
+
+  // Earlier today: everything that has finished, collapsed into one section.
+  if (past.length) {
+    h += '<div class="earlier">';
+    if (state.mode === 'all') {
+      const summary = [doneCount && `${doneCount} done`, openPast.length && `${openPast.length} not done`].filter(Boolean).join(' · ');
+      h += `<button class="esum" data-earlier data-t="${state.earlierOpen ? past[0].start : now}">
+        <div class="stack">${past.slice(0, 4).map(t => icon(t)).join('')}</div>
+        <div class="t">Earlier <span>· ${summary}</span></div>
+        <svg class="chev ${state.earlierOpen ? 'open' : ''}" width="14" height="14" viewBox="0 0 14 14"><path d="M3 5l4 4 4-4" fill="none" stroke="#6B6773" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>`;
+      if (state.earlierOpen) {
+        h += past.map(t => `<div class="prow ${isDone(t) ? 'done' : ''}" data-t="${(t.start + t.end) / 2}">
+          <div class="pt">${fmt(t.start)}–${fmt(t.end)}</div><div class="title">${t.title}</div>${icon(t, 24)}${check(t)}</div>`).join('');
+      }
+    } else {
+      if (doneCount) h += `<div class="donecount" data-t="${now}">${TICK('currentColor')} ${doneCount} done earlier</div>`;
+      h += openPast.map(t => `<div class="missed" style="display:flex;flex-direction:column;gap:3px">
+        <div class="lbl">${fmt(t.start)} · not done</div>
+        <div class="card"><div class="name"><span class="title">${t.title}</span><span class="dur">${dur(t.end - t.start)}</span></div>
+          <button class="act later" data-later="${t.id}">Later</button><button class="act x" data-remove="${t.id}" aria-label="Remove">×</button>${check(t)}</div></div>`).join('');
+    }
+    h += '</div>';
+  }
+
+  // The rest of the day, from now (or wake-up) to bedtime.
+  let cursor = Math.max(now, WAKE), lastLabel = null;
+  if (now < WAKE) h += `<div class="marker" data-t="${WAKE}">${SUN}${fmt(WAKE)}</div>`;
+  // The last gap before bedtime stretches, so the day always fills the screen.
+  const gapRow = (a, b, fill) => {
+    if (b - a <= 0) return '';
+    if (a === now && now > WAKE) return `<div class="nowrow" data-t="${now}"><span class="pill">${fmt(now)}</span>${dur(b - a)} free until ${fmt(b)}</div>` + (fill ? '<div class="gap fill"></div>' : '');
+    return `<div class="gap ${fill ? 'fill' : ''}" data-t="${(a + b) / 2}"><div class="dots"></div><span>${dur(b - a)} free</span></div>`;
+  };
+  for (const t of upcoming) {
+    if (t.start > cursor) { h += gapRow(cursor, t.start); lastLabel = null; }
+    const active = t.start <= now;
+    if (lastLabel !== t.start) h += `<div class="lbl ${active ? 'now' : ''}" data-t="${t.start}">${fmt(t.start)}</div>`;
+    if (active) {
+      const pct = Math.round((now - t.start) / (t.end - t.start) * 100);
+      h += `<div class="card active"><div class="line"><div class="name"><span class="title">${t.title}</span><span class="dur">${dur(t.end - t.start)}</span></div>
+        <span class="left">${dur(t.end - now)} left</span>${icon(t)}${check(t)}</div><div class="bar"><div style="width:${pct}%"></div></div></div>`;
+    } else {
+      h += `<div class="card"><div class="name"><span class="title">${t.title}</span><span class="dur">${dur(t.end - t.start)}</span></div>${icon(t)}${check(t)}</div>`;
+    }
+    h += `<div class="lbl" data-t="${t.end}">${fmt(t.end)}</div>`;
+    lastLabel = t.end; cursor = t.end;
+  }
+  h += BED > cursor ? gapRow(cursor, BED, true) : '<div class="gap fill"></div>';
+  h += `<div class="marker" data-t="${BED}">${MOON}${fmt(BED)}</div>`;
+
+  const content = document.getElementById('content');
+  content.innerHTML = h;
+  paint(content);
+
+  document.getElementById('clock').textContent = fmt(now);
+  document.getElementById('readout').textContent = fmt(now);
+  document.getElementById('time').value = now;
+}
+
+// Background: a gradient anchored to each row's time, so the list itself reads dawn to night.
+// One gradient behind the whole phone (header included), anchored to each row's time.
+// Stops are measured in phone coordinates, so it is repainted on scroll and the header
+// always shows whatever part of the day sits at the top.
+function paint(content) {
+  const phone = document.getElementById('phone'), top = document.getElementById('top');
+  const rows = [...content.querySelectorAll('[data-t]')];
+  if (state.bg === 'flat') {
+    phone.style.background = '#F7F6FA';
+    rows.forEach(e => e.classList.remove('dk'));
+    setHeaderInk('#F7F6FA');
+    return;
+  }
+  const base = phone.getBoundingClientRect().top;
+  const stops = rows.map(el => {
+    const r = el.getBoundingClientRect(), c = sky(+el.dataset.t);
+    el.classList.toggle('dk', isDark(c));
+    return [r.top - base + r.height / 2, c, +el.dataset.t];
+  });
+  // Above the first row, run the sky back in time a little so the header is part of the sweep.
+  if (stops.length && stops[0][0] > 0) stops.unshift([0, sky(stops[0][2] - 60)]);
+  phone.style.background = `linear-gradient(to bottom, ${stops.map(([y, c]) => `${c} ${Math.round(y)}px`).join(', ')})`;
+  setHeaderInk(colorAt(stops, top.offsetHeight * 0.6));
+}
+
+// Colour of the gradient at a given y, for picking light or dark header text.
+function colorAt(stops, y) {
+  if (y <= stops[0][0]) return stops[0][1];
+  for (let i = 1; i < stops.length; i++) {
+    const [y0, c0] = stops[i - 1], [y1, c1] = stops[i];
+    if (y <= y1) return mix(c0, c1, y1 === y0 ? 1 : (y - y0) / (y1 - y0));
+  }
+  return stops[stops.length - 1][1];
+}
+
+function setHeaderInk(bg) {
+  const dark = isDark(bg);
+  document.getElementById('date').style.color = dark ? '#fff' : '';
+  document.getElementById('status').style.color = dark ? '#fff' : '#141218';
+}
+
+document.getElementById('scroller').addEventListener('scroll', () => paint(document.getElementById('content')));
+
+// Wiring
+document.getElementById('time').addEventListener('input', e => { state.now = +e.target.value; render(); });
+document.getElementById('reset').addEventListener('click', () => { stop(); reset(); render(); });
+let timer = null;
+const stop = () => { clearInterval(timer); timer = null; document.getElementById('play').textContent = 'Play day'; };
+document.getElementById('play').addEventListener('click', () => {
+  if (timer) return stop();
+  if (state.now >= 1380) state.now = 360;
+  document.getElementById('play').textContent = 'Pause';
+  timer = setInterval(() => { state.now = Math.min(1380, state.now + 5); render(); if (state.now >= 1380) stop(); }, 70);
+});
+for (const id of ['mode', 'bg']) {
+  document.getElementById(id).addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    state[id] = b.dataset.v;
+    document.querySelectorAll(`#${id} button`).forEach(x => x.classList.toggle('on', x === b));
+    render();
+  });
+}
+document.getElementById('content').addEventListener('click', e => {
+  const tick = e.target.closest('[data-tick]'), later = e.target.closest('[data-later]'), rm = e.target.closest('[data-remove]');
+  if (e.target.closest('[data-earlier]')) state.earlierOpen = !state.earlierOpen;
+  else if (tick) { const t = state.tasks.find(x => x.id === tick.dataset.tick); state.override[t.id] = !isDone(t); }
+  else if (rm) state.removed.add(rm.dataset.remove);
+  else if (later) moveLater(state.tasks.find(x => x.id === later.dataset.later));
+  else return;
+  render();
+});
+
+// Move a task to the first free slot after now that fits its length (rounded up to 5 min).
+function moveLater(t) {
+  const len = t.end - t.start;
+  const busy = state.tasks.filter(x => x !== t && !state.removed.has(x.id) && x.end > state.now).sort((a, b) => a.start - b.start);
+  let at = Math.ceil(Math.max(state.now, WAKE) / 5) * 5;
+  for (const b of busy) { if (b.start - at >= len) break; at = Math.max(at, b.end); }
+  if (at + len > BED) return;
+  Object.assign(t, { start: at, end: at + len, willDo: true });
+  delete state.override[t.id];
+}
+
+reset();
+render();
+</script>
+</body>
+</html>
