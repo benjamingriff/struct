@@ -13,9 +13,14 @@ export function emptyDay(date: Date): DayPlan {
 }
 
 /**
- * The example day from the design prototype. Blocks that are already over at `now`
- * start ticked off, except Admin, which is left undone so "not done" shows up too.
+ * Whether a sample block counts as done at `now` before the user ticks it either way:
+ * blocks that are over are done, except Admin, which is left undone so "not done" shows.
  */
+export function sampleDone(block: Block, now: Minutes): boolean {
+  return block.end <= now && block.id !== 'admin';
+}
+
+/** The example day from the design prototype, with done states as seen at `now`. */
 export function sampleDay(date: Date, now: Minutes): DayPlan {
   const blocks: Omit<Block, 'done'>[] = [
     { id: 'run', title: 'Morning run', start: h(7), end: h(7, 45), icon: 'run' },
@@ -29,6 +34,6 @@ export function sampleDay(date: Date, now: Minutes): DayPlan {
     date,
     wake: DEFAULT_WAKE,
     bed: DEFAULT_BED,
-    blocks: blocks.map((b) => ({ ...b, done: b.end <= now && b.id !== 'admin' })),
+    blocks: blocks.map((b) => ({ ...b, done: sampleDone({ ...b, done: false }, now) })),
   };
 }

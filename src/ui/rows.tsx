@@ -20,12 +20,13 @@ export function ChunkIconCircle({ block, size = 28 }: { block: Block; size?: num
   );
 }
 
-export function CheckButton({ done, onPress, size = 24 }: { done: boolean; onPress: () => void; size?: number }) {
+export function CheckButton({ done, onPress, label, size = 24 }: { done: boolean; onPress: () => void; label: string; size?: number }) {
   return (
     <Pressable
       onPress={onPress}
       hitSlop={10}
       accessibilityRole="checkbox"
+      accessibilityLabel={label}
       accessibilityState={{ checked: done }}
       style={[s.check, { width: size, height: size, borderRadius: size / 2 }, done && s.checkDone]}
     >
@@ -45,7 +46,7 @@ export function BlockCard({ block, current, progress, left, onTick }: CardProps)
       </View>
       {current ? <Text style={s.left}>{formatDuration(left)} left</Text> : null}
       <ChunkIconCircle block={block} />
-      <CheckButton done={block.done} onPress={onTick} />
+      <CheckButton done={block.done} onPress={onTick} label={block.title} />
     </View>
   );
   if (!current) return <View style={[s.card, cardShadow]}>{line}</View>;
@@ -130,7 +131,7 @@ export function EarlierRow({ block, onTick, onLater }: { block: Block; onTick: (
       ) : (
         <ChunkIconCircle block={block} size={24} />
       )}
-      <CheckButton done={block.done} onPress={onTick} size={22} />
+      <CheckButton done={block.done} onPress={onTick} label={block.title} size={22} />
     </View>
   );
 }

@@ -3,7 +3,7 @@ import { Alert, Pressable, ScrollView, StyleSheet, Text, View, type LayoutChange
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { emptyDay, sampleDay } from '../domain/sample.ts';
+import { emptyDay, sampleDay, sampleDone } from '../domain/sample.ts';
 import { colorAtY, isDark, skyAt, type Stop } from '../domain/sky.ts';
 import { buildDay, moveLater } from '../domain/timeline.ts';
 import { formatClock, formatDayTitle, minutesOf, type Minutes } from '../domain/time.ts';
@@ -13,7 +13,6 @@ import { Chevron, Person, Plus } from './icons.tsx';
 import { BlockCard, DayMarker, EarlierRow, EarlierSummary, GapRow, NowRow, TimeLabel } from './rows.tsx';
 
 const DAY_END = 24 * 60;
-const GRADIENT_SAMPLES = 24;
 
 /** One entry in the scrolling list. `at` (time of day) colours the gradient behind it. */
 type Item = { key: string; at?: Minutes; fill?: boolean; node: ReactNode };
@@ -45,11 +44,18 @@ export function DayScreen() {
   const [preview, setPreview] = useState<Minutes | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [earlierOpen, setEarlierOpen] = useState(false);
+  // Ticks the user made. Unticked sample blocks follow sampleDone at the shown time, so
+  // previewing another time of day shows sensible done states.
+  const [ticks, setTicks] = useState<Record<string, boolean>>({});
 
   const date = addDays(today, dayOffset);
-  const plan = plans[dayKey(date)] ?? emptyDay(date);
   // Past days show as fully over, future days as not started.
   const now = dayOffset < 0 ? DAY_END : dayOffset > 0 ? -1 : (preview ?? live);
+  const stored = plans[dayKey(date)] ?? emptyDay(date);
+  const plan = useMemo(
+    () => ({ ...stored, blocks: stored.blocks.map((b) => ({ ...b, done: ticks[b.id] ?? sampleDone(b, now) })) }),
+    [stored, ticks, now],
+  );
   const view = useMemo(() => buildDay(plan, now), [plan, now]);
 
   const updatePlan = useCallback(
@@ -62,14 +68,18 @@ export function DayScreen() {
     [today, dayOffset],
   );
   const tick = useCallback(
-    (id: string) => updatePlan((p) => ({ ...p, blocks: p.blocks.map((b) => (b.id === id ? { ...b, done: !b.done } : b)) })),
-    [updatePlan],
+    (id: string) => {
+      const block = plan.blocks.find((b) => b.id === id);
+      if (block) setTicks((t) => ({ ...t, [id]: !block.done }));
+    },
+    [plan],
   );
   const later = useCallback(
     (id: string) => {
       const blocks = moveLater(plan, id, now);
       if (!blocks) return Alert.alert('No room left today', 'There is no free slot long enough before bedtime.');
       updatePlan((p) => ({ ...p, blocks }));
+      setTicks(({ [id]: _, ...rest }) => rest);
     },
     [plan, now, updatePlan],
   );
@@ -161,10 +171,11 @@ export function DayScreen() {
     stops.push({ y: headerH + l.y + l.h / 2 - scrollY, color: skyAt(it.at) });
   }
   if (firstAt !== null && stops[0].y > 0) stops.unshift({ y: 0, color: skyAt(firstAt - 60) });
+  // Paint the stops that fall on screen exactly, with the colours at the two screen edges.
   const fallback = skyAt(Math.max(now, plan.wake));
-  const samples = Array.from({ length: GRADIENT_SAMPLES }, (_, i) =>
-    stops.length ? colorAtY(stops, (i / (GRADIENT_SAMPLES - 1)) * screenH) : fallback,
-  ) as unknown as readonly [string, string, ...string[]];
+  const inside = stops.filter((st) => st.y > 0 && st.y < screenH);
+  const gradientColors = (stops.length ? [colorAtY(stops, 0), ...inside.map((st) => st.color), colorAtY(stops, screenH)] : [fallback, fallback]) as unknown as readonly [string, string, ...string[]];
+  const gradientLocations = (stops.length ? [0, ...inside.map((st) => st.y / screenH), 1] : [0, 1]) as unknown as readonly [number, number, ...number[]];
   const headerDark = isDark(stops.length ? colorAtY(stops, headerH * 0.6) : fallback);
   const statusDark = isDark(stops.length ? colorAtY(stops, insets.top / 2) : fallback);
 
@@ -172,7 +183,7 @@ export function DayScreen() {
 
   return (
     <View style={styles.root} onLayout={(e) => setScreenH(e.nativeEvent.layout.height)}>
-      <LinearGradient colors={samples} style={StyleSheet.absoluteFill} />
+      <LinearGradient colors={gradientColors} locations={gradientLocations} style={StyleSheet.absoluteFill} />
       <StatusBar style={statusDark ? 'light' : 'dark'} />
 
       <View style={[styles.header, { paddingTop: insets.top + 6 }]} onLayout={(e) => setHeaderH(e.nativeEvent.layout.height)}>
@@ -188,7 +199,11 @@ export function DayScreen() {
           <CircleButton onPress={() => setDayOffset((d) => d - 1)} label="Previous day"><Chevron color={colors.ink} dir="left" /></CircleButton>
           <Pressable
             onPress={() => setDayOffset(0)}
-            onLongPress={() => setPreviewOpen((o) => !o)}
+            onLongPress={() => {
+              // Closing the preview goes back to the real time.
+              if (previewOpen) setPreview(null);
+              setPreviewOpen(!previewOpen);
+            }}
             style={styles.dateWrap}
             accessibilityHint="Tap for today. Long-press to preview other times of day."
           >
@@ -202,7 +217,7 @@ export function DayScreen() {
           <View style={styles.preview}>
             <PreviewButton text="−1h" onPress={() => nudge(-60)} />
             <PreviewButton text="−15m" onPress={() => nudge(-15)} />
-            <Text style={styles.previewTime}>{formatClock(now)}</Text>
+            <Text style={[styles.previewTime, headerDark && { color: '#fff' }]}>{formatClock(now)}</Text>
             <PreviewButton text="+15m" onPress={() => nudge(15)} />
             <PreviewButton text="+1h" onPress={() => nudge(60)} />
             <PreviewButton text="Live" onPress={() => setPreview(null)} on={preview === null} />
