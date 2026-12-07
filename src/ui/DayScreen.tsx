@@ -1,0 +1,266 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { StatusBar } from 'expo-status-bar';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { emptyDay, sampleDay } from '../domain/sample.ts';
+import { colorAtY, isDark, skyAt, type Stop } from '../domain/sky.ts';
+import { buildDay, moveLater } from '../domain/timeline.ts';
+import { formatClock, formatDayTitle, minutesOf, type Minutes } from '../domain/time.ts';
+import type { DayPlan } from '../domain/types.ts';
+import { colors, fonts } from './theme.ts';
+import { Chevron, Person, Plus } from './icons.tsx';
+import { BlockCard, DayMarker, EarlierRow, EarlierSummary, GapRow, NowRow, TimeLabel } from './rows.tsx';
+
+const DAY_END = 24 * 60;
+const GRADIENT_SAMPLES = 24;
+
+/** One entry in the scrolling list. `at` (time of day) colours the gradient behind it. */
+type Item = { key: string; at?: Minutes; fill?: boolean; node: ReactNode };
+
+const dayKey = (d: Date) => `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+const comingSoon = (what: string) => () => Alert.alert('Not built yet', `${what} comes in a later version.`);
+
+/** Current time of day in minutes, refreshed every 15 seconds. */
+function useLiveMinutes(): Minutes {
+  const [now, setNow] = useState(() => minutesOf(new Date()));
+  useEffect(() => {
+    const id = setInterval(() => setNow(minutesOf(new Date())), 15_000);
+    return () => clearInterval(id);
+  }, []);
+  return now;
+}
+
+/**
+ * The Day view: header with day navigation, then the day from now to bedtime over a
+ * time-of-day gradient. Long-press the date to preview other times of day.
+ */
+export function DayScreen() {
+  const insets = useSafeAreaInsets();
+  const live = useLiveMinutes();
+  const [today] = useState(() => addDays(new Date(), 0));
+  const [plans, setPlans] = useState<Record<string, DayPlan>>(() => ({ [dayKey(today)]: sampleDay(today, minutesOf(new Date())) }));
+  const [dayOffset, setDayOffset] = useState(0);
+  const [preview, setPreview] = useState<Minutes | null>(null);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [earlierOpen, setEarlierOpen] = useState(false);
+
+  const date = addDays(today, dayOffset);
+  const plan = plans[dayKey(date)] ?? emptyDay(date);
+  // Past days show as fully over, future days as not started.
+  const now = dayOffset < 0 ? DAY_END : dayOffset > 0 ? -1 : (preview ?? live);
+  const view = useMemo(() => buildDay(plan, now), [plan, now]);
+
+  const updatePlan = useCallback(
+    (fn: (p: DayPlan) => DayPlan) =>
+      setPlans((all) => {
+        const d = addDays(today, dayOffset);
+        const k = dayKey(d);
+        return { ...all, [k]: fn(all[k] ?? emptyDay(d)) };
+      }),
+    [today, dayOffset],
+  );
+  const tick = useCallback(
+    (id: string) => updatePlan((p) => ({ ...p, blocks: p.blocks.map((b) => (b.id === id ? { ...b, done: !b.done } : b)) })),
+    [updatePlan],
+  );
+  const later = useCallback(
+    (id: string) => {
+      const blocks = moveLater(plan, id, now);
+      if (!blocks) return Alert.alert('No room left today', 'There is no free slot long enough before bedtime.');
+      updatePlan((p) => ({ ...p, blocks }));
+    },
+    [plan, now, updatePlan],
+  );
+
+  // Flatten the earlier section and the rest of the day into one list.
+  const items = useMemo<Item[]>(() => {
+    const out: Item[] = [];
+    if (view.earlier.length) {
+      out.push({
+        key: 'earlier',
+        at: earlierOpen ? view.earlier[0].start : Math.max(now, plan.wake),
+        node: <EarlierSummary blocks={view.earlier} open={earlierOpen} onToggle={() => setEarlierOpen((o) => !o)} />,
+      });
+      if (earlierOpen) {
+        for (const b of view.earlier) {
+          out.push({
+            key: `earlier-${b.id}`,
+            at: (b.start + b.end) / 2,
+            node: <EarlierRow block={b} onTick={() => tick(b.id)} onLater={dayOffset === 0 ? () => later(b.id) : undefined} />,
+          });
+        }
+      }
+      out.push({ key: 'earlier-space', node: <View style={{ height: 7 }} /> });
+    }
+    for (const r of view.rows) {
+      const dark = 'at' in r && isDark(skyAt(r.at));
+      switch (r.kind) {
+        case 'wake':
+        case 'bed':
+          out.push({ key: r.key, at: r.at, node: <DayMarker kind={r.kind} at={r.at} dark={dark} /> });
+          break;
+        case 'label':
+          out.push({ key: r.key, at: r.at, node: <TimeLabel at={r.at} current={r.current} dark={dark} /> });
+          break;
+        case 'block':
+          out.push({
+            key: r.key,
+            at: r.at,
+            node: <BlockCard block={r.block} current={r.current} progress={r.progress} left={r.left} onTick={() => tick(r.block.id)} />,
+          });
+          break;
+        case 'gap':
+          out.push({ key: r.key, at: r.at, fill: r.fill, node: <GapRow from={r.from} to={r.to} fill={r.fill} dark={dark} /> });
+          break;
+        case 'now':
+          out.push({ key: r.key, at: r.at, node: <NowRow at={r.at} until={r.until} dark={dark} /> });
+          break;
+        case 'spacer':
+          out.push({ key: r.key, fill: true, node: null });
+          break;
+      }
+    }
+    return out;
+  }, [view, earlierOpen, now, plan.wake, tick, later, dayOffset]);
+
+  // Measured positions of list items, in scroll-content coordinates.
+  const layouts = useRef(new Map<string, { y: number; h: number }>());
+  const [, setLayoutVersion] = useState(0);
+  const [headerH, setHeaderH] = useState(0);
+  const [screenH, setScreenH] = useState(0);
+  const [scrollY, setScrollY] = useState(0);
+
+  const list = useMemo(
+    () =>
+      items.map((it) => (
+        <View
+          key={it.key}
+          style={it.fill ? styles.fill : undefined}
+          onLayout={(e: LayoutChangeEvent) => {
+            const { y, height } = e.nativeEvent.layout;
+            layouts.current.set(it.key, { y, h: height });
+            setLayoutVersion((v) => v + 1);
+          }}
+        >
+          {it.node}
+        </View>
+      )),
+    [items],
+  );
+
+  // One gradient behind header and list. Each item's centre takes its time's sky colour;
+  // above the first item the sky runs back an hour so the header is part of the sweep.
+  const stops: Stop[] = [];
+  let firstAt: Minutes | null = null;
+  for (const it of items) {
+    const l = layouts.current.get(it.key);
+    if (it.at === undefined || !l) continue;
+    if (firstAt === null) firstAt = it.at;
+    stops.push({ y: headerH + l.y + l.h / 2 - scrollY, color: skyAt(it.at) });
+  }
+  if (firstAt !== null && stops[0].y > 0) stops.unshift({ y: 0, color: skyAt(firstAt - 60) });
+  const fallback = skyAt(Math.max(now, plan.wake));
+  const samples = Array.from({ length: GRADIENT_SAMPLES }, (_, i) =>
+    stops.length ? colorAtY(stops, (i / (GRADIENT_SAMPLES - 1)) * screenH) : fallback,
+  ) as unknown as readonly [string, string, ...string[]];
+  const headerDark = isDark(stops.length ? colorAtY(stops, headerH * 0.6) : fallback);
+  const statusDark = isDark(stops.length ? colorAtY(stops, insets.top / 2) : fallback);
+
+  const nudge = (d: Minutes) => setPreview((p) => Math.min(DAY_END - 1, Math.max(0, (p ?? live) + d)));
+
+  return (
+    <View style={styles.root} onLayout={(e) => setScreenH(e.nativeEvent.layout.height)}>
+      <LinearGradient colors={samples} style={StyleSheet.absoluteFill} />
+      <StatusBar style={statusDark ? 'light' : 'dark'} />
+
+      <View style={[styles.header, { paddingTop: insets.top + 6 }]} onLayout={(e) => setHeaderH(e.nativeEvent.layout.height)}>
+        <View style={styles.hrow}>
+          <CircleButton onPress={comingSoon('Your account')} label="Account"><Person color={colors.ink} /></CircleButton>
+          <View style={styles.toggle}>
+            <View style={[styles.seg, styles.segOn]}><Text style={styles.segOnText}>Day</Text></View>
+            <Pressable style={styles.seg} onPress={comingSoon('The week view')}><Text style={styles.segText}>Week</Text></Pressable>
+          </View>
+          <CircleButton dark onPress={comingSoon('Adding chunks')} label="Add chunk"><Plus color="#fff" /></CircleButton>
+        </View>
+        <View style={styles.hrow}>
+          <CircleButton onPress={() => setDayOffset((d) => d - 1)} label="Previous day"><Chevron color={colors.ink} dir="left" /></CircleButton>
+          <Pressable
+            onPress={() => setDayOffset(0)}
+            onLongPress={() => setPreviewOpen((o) => !o)}
+            style={styles.dateWrap}
+            accessibilityHint="Tap for today. Long-press to preview other times of day."
+          >
+            <Text style={[styles.date, headerDark && { color: '#fff' }]} numberOfLines={1} adjustsFontSizeToFit>
+              {formatDayTitle(date)}
+            </Text>
+          </Pressable>
+          <CircleButton onPress={() => setDayOffset((d) => d + 1)} label="Next day"><Chevron color={colors.ink} dir="right" /></CircleButton>
+        </View>
+        {previewOpen && dayOffset === 0 ? (
+          <View style={styles.preview}>
+            <PreviewButton text="−1h" onPress={() => nudge(-60)} />
+            <PreviewButton text="−15m" onPress={() => nudge(-15)} />
+            <Text style={styles.previewTime}>{formatClock(now)}</Text>
+            <PreviewButton text="+15m" onPress={() => nudge(15)} />
+            <PreviewButton text="+1h" onPress={() => nudge(60)} />
+            <PreviewButton text="Live" onPress={() => setPreview(null)} on={preview === null} />
+          </View>
+        ) : null}
+      </View>
+
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 16 }]}
+        onScroll={(e) => setScrollY(e.nativeEvent.contentOffset.y)}
+        scrollEventThrottle={16}
+        showsVerticalScrollIndicator={false}
+      >
+        {list}
+      </ScrollView>
+    </View>
+  );
+}
+
+function CircleButton({ children, onPress, dark, label }: { children: ReactNode; onPress: () => void; dark?: boolean; label: string }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={[styles.circle, dark && styles.circleDark]}>
+      {children}
+    </Pressable>
+  );
+}
+
+function PreviewButton({ text, onPress, on }: { text: string; onPress: () => void; on?: boolean }) {
+  return (
+    <Pressable onPress={onPress} style={[styles.pbtn, on && styles.pbtnOn]}>
+      <Text style={[styles.pbtnText, on && { color: '#fff' }]}>{text}</Text>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: colors.flat },
+  header: { paddingHorizontal: 16, paddingBottom: 10, gap: 10 },
+  hrow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  circle: {
+    width: 36, height: 36, borderRadius: 18, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center',
+    shadowColor: colors.ink, shadowOpacity: 0.06, shadowRadius: 8, shadowOffset: { width: 0, height: 3 },
+  },
+  circleDark: { backgroundColor: colors.ink },
+  toggle: { flexDirection: 'row', padding: 3, borderRadius: 18, backgroundColor: colors.chip },
+  seg: { width: 72, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  segOn: { backgroundColor: '#fff', shadowColor: colors.ink, shadowOpacity: 0.08, shadowRadius: 4, shadowOffset: { width: 0, height: 1 } },
+  segText: { fontFamily: fonts.semibold, fontSize: 13, color: colors.muted },
+  segOnText: { fontFamily: fonts.bold, fontSize: 13, color: colors.ink },
+  dateWrap: { flex: 1, alignItems: 'center', paddingHorizontal: 8 },
+  date: { fontFamily: fonts.serif, fontSize: 26, lineHeight: 32, color: colors.ink, letterSpacing: -0.26 },
+  preview: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  previewTime: { fontFamily: fonts.bold, fontSize: 15, color: colors.ink, minWidth: 48, textAlign: 'center', fontVariant: ['tabular-nums'] },
+  pbtn: { backgroundColor: 'rgba(255,255,255,0.85)', borderRadius: 12, paddingHorizontal: 9, height: 26, justifyContent: 'center' },
+  pbtnOn: { backgroundColor: colors.accent },
+  pbtnText: { fontFamily: fonts.semibold, fontSize: 12, color: colors.ink },
+  scroll: { flex: 1 },
+  content: { flexGrow: 1, paddingHorizontal: 16, paddingTop: 4, gap: 3 },
+  fill: { flex: 1 },
+});

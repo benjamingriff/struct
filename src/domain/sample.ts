@@ -3,6 +3,15 @@ import type { Block, DayPlan } from './types.ts';
 
 const h = (hh: number, mm = 0): Minutes => hh * 60 + mm;
 
+/** Default day bounds until wake and bed times are configurable. */
+export const DEFAULT_WAKE = h(6, 30);
+export const DEFAULT_BED = h(22, 30);
+
+/** A day with nothing planned yet. */
+export function emptyDay(date: Date): DayPlan {
+  return { date, wake: DEFAULT_WAKE, bed: DEFAULT_BED, blocks: [] };
+}
+
 /**
  * The example day from the design prototype. Blocks that are already over at `now`
  * start ticked off, except Admin, which is left undone so "not done" shows up too.
@@ -18,8 +27,8 @@ export function sampleDay(date: Date, now: Minutes): DayPlan {
   ];
   return {
     date,
-    wake: h(6, 30),
-    bed: h(22, 30),
+    wake: DEFAULT_WAKE,
+    bed: DEFAULT_BED,
     blocks: blocks.map((b) => ({ ...b, done: b.end <= now && b.id !== 'admin' })),
   };
 }
