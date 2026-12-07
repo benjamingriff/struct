@@ -1,0 +1,8 @@
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "strict": true,
+    // Domain modules import each other with .ts extensions so `node --test` can run them directly.
+    "allowImportingTsExtensions": true
+  }
+}

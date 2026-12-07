@@ -1,0 +1,27 @@
+// Times of day are plain minutes since local midnight (0..1439).
+export type Minutes = number;
+
+/** "7:05", "18:30". 24-hour, no leading zero on the hour. */
+export function formatClock(m: Minutes): string {
+  return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
+}
+
+/** "45m", "2h", "4h 15m". */
+export function formatDuration(m: Minutes): string {
+  const h = Math.floor(m / 60);
+  const r = m % 60;
+  if (h && r) return `${h}h ${r}m`;
+  return h ? `${h}h` : `${r}m`;
+}
+
+/** Minutes since midnight for a Date, in local time. */
+export function minutesOf(date: Date): Minutes {
+  return date.getHours() * 60 + date.getMinutes();
+}
+
+/** "Tuesday 1 December". */
+export function formatDayTitle(date: Date): string {
+  const weekday = date.toLocaleDateString('en-GB', { weekday: 'long' });
+  const month = date.toLocaleDateString('en-GB', { month: 'long' });
+  return `${weekday} ${date.getDate()} ${month}`;
+}
