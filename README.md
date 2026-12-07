@@ -1,0 +1,54 @@
+# struct
+
+A day and week time-blocking planner for iPhone. This is the prototype: the Day view from `designs/prototype-day.html`, running on a sample day.
+
+Built with Expo (React Native, TypeScript). No Mac is needed to develop, test on a phone, or release.
+
+## Try it on your iPhone
+
+1. Install **Expo Go** from the App Store.
+2. In this repo:
+   ```sh
+   npm install
+   npx expo start
+   ```
+   If your phone and computer are not on the same network, use `npx expo start --tunnel`.
+3. Scan the QR code with the iPhone Camera app. It opens in Expo Go and reloads when code changes.
+
+What to try:
+- Tick tasks off with the circles.
+- Tap **Earlier** to open the list of past tasks. Undone ones have **Later**, which moves them to the next free slot that fits.
+- **Long-press the date** to open a time preview bar (−1h, −15m, +15m, +1h, Live). Use it to see the day and the gradient at other times.
+- The arrows step between days. Only today has sample tasks. Tap the date to come back to today.
+
+The sample day is in memory, so ticks reset when the app reloads.
+
+## Checks
+
+```sh
+npm test           # domain tests (node --test)
+npm run typecheck
+```
+
+## Layout
+
+- `src/domain/`: plain TypeScript, no React. Day layout (`timeline.ts`), the sky colours (`sky.ts`), time formatting, the sample day.
+- `src/ui/`: the Day screen and its rows.
+- `designs/`: the Paper exports, notes, and the HTML prototype the app follows.
+
+## Releasing without a Mac
+
+Expo's cloud build service (EAS) builds and signs the iOS app on its own Macs, using your Apple Developer account.
+
+1. `npx eas-cli@latest login` (free Expo account).
+2. `npx eas-cli@latest build:configure` to create `eas.json`, and set `ios.bundleIdentifier` in `app.json`.
+3. `npx eas-cli@latest build -p ios --profile production`. Sign in to Apple when asked and let EAS create the certificates and provisioning profile.
+4. `npx eas-cli@latest submit -p ios` uploads the build to App Store Connect.
+5. In App Store Connect, add yourself (and Jess) to an internal TestFlight group, then install from the TestFlight app.
+
+Internal TestFlight builds need no App Review. `eas update` can later push JavaScript-only changes to installed builds without a new binary.
+
+## Timers and alerts
+
+- Scheduled local notifications (`expo-notifications`) work in Expo Go, so block reminders can be prototyped without a new build.
+- Live Activities and the Dynamic Island need native code. That means a development build (`eas build --profile development`), which also runs in the cloud. No Mac required.
