@@ -1,15 +1,15 @@
 # struct
 
-A day and week time-blocking planner for iPhone. This is the prototype: the Day view from `designs/prototype-day.html`, running on a sample day.
+A daily time-blocking planner for iPhone. The prototype shows the Day view from `designs/prototype-day.html` with a sample plan.
 
 Built with Expo (React Native, TypeScript). No Mac is needed to develop, test on a phone, or release.
 
 ## Try it on your iPhone
 
 1. Install **Expo Go** from the App Store.
-2. In this repo:
+2. Use Node 24 LTS (see `.nvmrc`) and npm. From the repo root, run
    ```sh
-   npm install
+   npm ci
    npx expo start
    ```
    If your phone and computer are not on the same network, use `npx expo start --tunnel`.
@@ -25,10 +25,11 @@ The sample day is in memory, so ticks reset when the app reloads.
 
 ## Checks
 
-```sh
-npm test           # domain tests (node --test)
-npm run typecheck
-```
+Run `npm ci` in each new worktree, then `npm run verify` to run the same checks as CI on pull requests and pushes to main.
+It checks formatting, lints the app, runs strict TypeScript and the domain tests, checks SDK compatibility and exports the iOS bundle to `dist/`.
+The SDK check needs network access. The export runs locally without signing or publishing.
+
+Use `npm run format` to apply Prettier and `npm test` to run just the domain tests.
 
 ## Layout
 
