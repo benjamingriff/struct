@@ -61,7 +61,7 @@ export function buildDay(plan: DayPlan, now: Minutes): DayView {
     const length = block.end - block.start;
     rows.push({
       kind: 'block',
-      key: block.id,
+      key: `block-${block.id}`,
       at: (block.start + block.end) / 2,
       block,
       current,
@@ -78,23 +78,4 @@ export function buildDay(plan: DayPlan, now: Minutes): DayView {
   rows.push({ kind: 'bed', key: key('bed'), at: bed });
 
   return { earlier, rows };
-}
-
-/**
- * Move a block to the first free slot after now that fits its length. The search starts
- * at now rounded up to 5 minutes; a slot after another block starts when that block ends.
- * Returns the updated blocks, or null if nothing fits before bedtime.
- */
-export function moveLater(plan: DayPlan, id: string, now: Minutes): Block[] | null {
-  const target = plan.blocks.find((b) => b.id === id);
-  if (!target) return null;
-  const length = target.end - target.start;
-  const busy = plan.blocks.filter((b) => b.id !== id && b.end > now).sort(byStart);
-  let at = Math.ceil(Math.max(now, plan.wake) / 5) * 5;
-  for (const b of busy) {
-    if (b.start - at >= length) break;
-    at = Math.max(at, b.end);
-  }
-  if (at + length > plan.bed) return null;
-  return plan.blocks.map((b) => (b.id === id ? { ...b, start: at, end: at + length, done: false } : b));
 }

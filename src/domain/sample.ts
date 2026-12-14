@@ -20,8 +20,8 @@ export function sampleDone(block: Block, now: Minutes): boolean {
   return block.end <= now && block.id !== 'admin';
 }
 
-/** The example day from the design prototype, with done states as seen at `now`. */
-export function sampleDay(date: Date, now: Minutes): DayPlan {
+/** The launch-day demo. Simulated completion is applied only when displaying it. */
+export function sampleDay(date: Date): DayPlan {
   const blocks: Omit<Block, 'done'>[] = [
     { id: 'run', title: 'Morning run', start: h(7), end: h(7, 45), icon: 'run' },
     { id: 'deep', title: 'Deep work', start: h(8), end: h(10), icon: 'laptop' },
@@ -34,6 +34,6 @@ export function sampleDay(date: Date, now: Minutes): DayPlan {
     date,
     wake: DEFAULT_WAKE,
     bed: DEFAULT_BED,
-    blocks: blocks.map((b) => ({ ...b, done: sampleDone({ ...b, done: false }, now) })),
+    blocks: blocks.map((b) => ({ ...b, done: false })),
   };
 }
