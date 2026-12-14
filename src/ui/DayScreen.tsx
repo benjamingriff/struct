@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
@@ -48,14 +48,13 @@ export function DayScreen() {
   // previewing another time of day shows sensible done states.
   const [ticks, setTicks] = useState<Record<string, boolean>>({});
 
-  const date = addDays(today, dayOffset);
   // Past days show as fully over, future days as not started.
   const now = dayOffset < 0 ? DAY_END : dayOffset > 0 ? -1 : (preview ?? live);
-  const stored = plans[dayKey(date)] ?? emptyDay(date);
-  const plan = useMemo(
-    () => ({ ...stored, blocks: stored.blocks.map((b) => ({ ...b, done: ticks[b.id] ?? sampleDone(b, now) })) }),
-    [stored, ticks, now],
-  );
+  const plan = useMemo(() => {
+    const date = addDays(today, dayOffset);
+    const stored = plans[dayKey(date)] ?? emptyDay(date);
+    return { ...stored, blocks: stored.blocks.map((b) => ({ ...b, done: ticks[b.id] ?? sampleDone(b, now) })) };
+  }, [today, dayOffset, plans, ticks, now]);
   const view = useMemo(() => buildDay(plan, now), [plan, now]);
 
   const updatePlan = useCallback(
@@ -135,9 +134,8 @@ export function DayScreen() {
     return out;
   }, [view, earlierOpen, now, plan.wake, tick, later, dayOffset]);
 
-  // Measured positions of list items, in scroll-content coordinates.
-  const layouts = useRef(new Map<string, { y: number; h: number }>());
-  const [, setLayoutVersion] = useState(0);
+  // Measured item centres in scroll-content coordinates.
+  const [centres, setCentres] = useState(() => new Map<string, number>());
   const [headerH, setHeaderH] = useState(0);
   const [screenH, setScreenH] = useState(0);
   const [scrollY, setScrollY] = useState(0);
@@ -150,8 +148,8 @@ export function DayScreen() {
           style={it.fill ? styles.fill : undefined}
           onLayout={(e: LayoutChangeEvent) => {
             const { y, height } = e.nativeEvent.layout;
-            layouts.current.set(it.key, { y, h: height });
-            setLayoutVersion((v) => v + 1);
+            const centre = y + height / 2;
+            setCentres((prev) => (prev.get(it.key) === centre ? prev : new Map(prev).set(it.key, centre)));
           }}
         >
           {it.node}
@@ -166,8 +164,10 @@ export function DayScreen() {
   // and the native gradient needs ascending locations.
   const anchors: (Stop & { at: Minutes })[] = [];
   for (const it of items) {
-    const l = layouts.current.get(it.key);
-    if (it.at !== undefined && l) anchors.push({ y: headerH + l.y + l.h / 2 - scrollY, color: skyAt(it.at), at: it.at });
+    const centre = centres.get(it.key);
+    if (it.at !== undefined && centre !== undefined) {
+      anchors.push({ y: headerH + centre - scrollY, color: skyAt(it.at), at: it.at });
+    }
   }
   anchors.sort((a, b) => a.y - b.y);
   const stops: Stop[] = anchors;
@@ -209,7 +209,7 @@ export function DayScreen() {
             accessibilityHint="Tap for today. Long-press to preview other times of day."
           >
             <Text style={[styles.date, headerDark && { color: '#fff' }]} numberOfLines={1} adjustsFontSizeToFit>
-              {formatDayTitle(date)}
+              {formatDayTitle(plan.date)}
             </Text>
           </Pressable>
           <CircleButton onPress={() => setDayOffset((d) => d + 1)} label="Next day"><Chevron color={colors.ink} dir="right" /></CircleButton>

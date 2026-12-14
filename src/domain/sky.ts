@@ -5,7 +5,7 @@ import type { Minutes } from './time.ts';
  * The two darks differ on purpose: mornings start in cool pre-dawn navy, evenings end
  * in violet night.
  */
-const SKY: ReadonlyArray<readonly [Minutes, string]> = [
+const SKY: readonly (readonly [Minutes, string])[] = [
   [360, '#1C2544'], [400, '#33406A'], [435, '#7C7A9E'], [465, '#D9A79A'], [500, '#F4CDB0'],
   [570, '#FAE6CF'], [660, '#FFF6E8'], [720, '#FFFCF5'], [800, '#FFF7EA'], [930, '#FBEBD5'],
   [1020, '#F6D6BC'], [1080, '#EDB7A6'], [1140, '#C08FB0'], [1200, '#7D67A3'], [1270, '#463A7A'],
