@@ -1,7 +1,8 @@
 import type { Minutes } from './time.ts';
 
 /** Icon keys the UI knows how to draw. */
-export type ChunkIcon = 'run' | 'laptop' | 'mail' | 'bowl' | 'paw' | 'pot';
+export const chunkIcons = ['run', 'laptop', 'mail', 'bowl', 'paw', 'pot'] as const;
+export type ChunkIcon = (typeof chunkIcons)[number];
 
 /** A chunk placed on a day: a titled block with a start and end time. */
 export type Block = {

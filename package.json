@@ -12,10 +12,12 @@
     "expo-font": "~58.0.12",
     "expo-linear-gradient": "~58.0.4",
     "expo-status-bar": "~58.0.6",
+    "postgres": "^4.3.0",
     "react": "19.3.0",
     "react-native": "0.88.2",
     "react-native-safe-area-context": "~5.11.1",
-    "react-native-svg": "15.16.0"
+    "react-native-svg": "15.16.0",
+    "zod": "^4"
   },
   "devDependencies": {
     "@types/node": "^24.19.4",
@@ -37,7 +39,8 @@
     "format:check": "prettier --check .",
     "check:sdk": "expo install --check --json",
     "export:ios": "expo export --platform ios",
-    "verify": "npm run format:check && npm run lint && npm run typecheck && npm test && npm run check:sdk && npm run export:ios"
+    "verify": "npm run format:check && npm run lint && npm run typecheck && npm test && npm run check:sdk && npm run export:ios",
+    "test:db": "bash server/with-postgres.sh node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test \"server/**/*.test.ts\""
   },
   "private": true
 }
