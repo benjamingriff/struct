@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { StatusBar } from 'expo-status-bar';
@@ -48,14 +48,13 @@ export function DayScreen() {
   // previewing another time of day shows sensible done states.
   const [ticks, setTicks] = useState<Record<string, boolean>>({});
 
-  const date = addDays(today, dayOffset);
   // Past days show as fully over, future days as not started.
   const now = dayOffset < 0 ? DAY_END : dayOffset > 0 ? -1 : (preview ?? live);
-  const stored = plans[dayKey(date)] ?? emptyDay(date);
-  const plan = useMemo(
-    () => ({ ...stored, blocks: stored.blocks.map((b) => ({ ...b, done: ticks[b.id] ?? sampleDone(b, now) })) }),
-    [stored, ticks, now],
-  );
+  const plan = useMemo(() => {
+    const date = addDays(today, dayOffset);
+    const stored = plans[dayKey(date)] ?? emptyDay(date);
+    return { ...stored, blocks: stored.blocks.map((b) => ({ ...b, done: ticks[b.id] ?? sampleDone(b, now) })) };
+  }, [today, dayOffset, plans, ticks, now]);
   const view = useMemo(() => buildDay(plan, now), [plan, now]);
 
   const updatePlan = useCallback(
@@ -135,9 +134,8 @@ export function DayScreen() {
     return out;
   }, [view, earlierOpen, now, plan.wake, tick, later, dayOffset]);
 
-  // Measured positions of list items, in scroll-content coordinates.
-  const layouts = useRef(new Map<string, { y: number; h: number }>());
-  const [, setLayoutVersion] = useState(0);
+  // Measured item centres in scroll-content coordinates.
+  const [centres, setCentres] = useState(() => new Map<string, number>());
   const [headerH, setHeaderH] = useState(0);
   const [screenH, setScreenH] = useState(0);
   const [scrollY, setScrollY] = useState(0);
@@ -150,8 +148,8 @@ export function DayScreen() {
           style={it.fill ? styles.fill : undefined}
           onLayout={(e: LayoutChangeEvent) => {
             const { y, height } = e.nativeEvent.layout;
-            layouts.current.set(it.key, { y, h: height });
-            setLayoutVersion((v) => v + 1);
+            const centre = y + height / 2;
+            setCentres((prev) => (prev.get(it.key) === centre ? prev : new Map(prev).set(it.key, centre)));
           }}
         >
           {it.node}
@@ -166,8 +164,10 @@ export function DayScreen() {
   // and the native gradient needs ascending locations.
   const anchors: (Stop & { at: Minutes })[] = [];
   for (const it of items) {
-    const l = layouts.current.get(it.key);
-    if (it.at !== undefined && l) anchors.push({ y: headerH + l.y + l.h / 2 - scrollY, color: skyAt(it.at), at: it.at });
+    const centre = centres.get(it.key);
+    if (it.at !== undefined && centre !== undefined) {
+      anchors.push({ y: headerH + centre - scrollY, color: skyAt(it.at), at: it.at });
+    }
   }
   anchors.sort((a, b) => a.y - b.y);
   const stops: Stop[] = anchors;
@@ -175,8 +175,14 @@ export function DayScreen() {
   // Paint the stops that fall on screen exactly, with the colours at the two screen edges.
   const fallback = skyAt(Math.max(now, plan.wake));
   const inside = stops.filter((st) => st.y > 0 && st.y < screenH);
-  const gradientColors = (stops.length ? [colorAtY(stops, 0), ...inside.map((st) => st.color), colorAtY(stops, screenH)] : [fallback, fallback]) as unknown as readonly [string, string, ...string[]];
-  const gradientLocations = (stops.length ? [0, ...inside.map((st) => st.y / screenH), 1] : [0, 1]) as unknown as readonly [number, number, ...number[]];
+  const gradientColors = (stops.length
+    ? [colorAtY(stops, 0), ...inside.map((st) => st.color), colorAtY(stops, screenH)]
+    : [fallback, fallback]) as unknown as readonly [string, string, ...string[]];
+  const gradientLocations = (stops.length ? [0, ...inside.map((st) => st.y / screenH), 1] : [0, 1]) as unknown as readonly [
+    number,
+    number,
+    ...number[],
+  ];
   const headerDark = isDark(stops.length ? colorAtY(stops, headerH * 0.6) : fallback);
   const statusDark = isDark(stops.length ? colorAtY(stops, insets.top / 2) : fallback);
 
@@ -189,15 +195,25 @@ export function DayScreen() {
 
       <View style={[styles.header, { paddingTop: insets.top + 6 }]} onLayout={(e) => setHeaderH(e.nativeEvent.layout.height)}>
         <View style={styles.hrow}>
-          <CircleButton onPress={comingSoon('Your account')} label="Account"><Person color={colors.ink} /></CircleButton>
+          <CircleButton onPress={comingSoon('Your account')} label="Account">
+            <Person color={colors.ink} />
+          </CircleButton>
           <View style={styles.toggle}>
-            <View style={[styles.seg, styles.segOn]}><Text style={styles.segOnText}>Day</Text></View>
-            <Pressable style={styles.seg} onPress={comingSoon('The week view')}><Text style={styles.segText}>Week</Text></Pressable>
+            <View style={[styles.seg, styles.segOn]}>
+              <Text style={styles.segOnText}>Day</Text>
+            </View>
+            <Pressable style={styles.seg} onPress={comingSoon('The week view')}>
+              <Text style={styles.segText}>Week</Text>
+            </Pressable>
           </View>
-          <CircleButton dark onPress={comingSoon('Adding chunks')} label="Add chunk"><Plus color="#fff" /></CircleButton>
+          <CircleButton dark onPress={comingSoon('Adding chunks')} label="Add chunk">
+            <Plus color="#fff" />
+          </CircleButton>
         </View>
         <View style={styles.hrow}>
-          <CircleButton onPress={() => setDayOffset((d) => d - 1)} label="Previous day"><Chevron color={colors.ink} dir="left" /></CircleButton>
+          <CircleButton onPress={() => setDayOffset((d) => d - 1)} label="Previous day">
+            <Chevron color={colors.ink} dir="left" />
+          </CircleButton>
           <Pressable
             onPress={() => setDayOffset(0)}
             onLongPress={() => {
@@ -209,10 +225,12 @@ export function DayScreen() {
             accessibilityHint="Tap for today. Long-press to preview other times of day."
           >
             <Text style={[styles.date, headerDark && { color: '#fff' }]} numberOfLines={1} adjustsFontSizeToFit>
-              {formatDayTitle(date)}
+              {formatDayTitle(plan.date)}
             </Text>
           </Pressable>
-          <CircleButton onPress={() => setDayOffset((d) => d + 1)} label="Next day"><Chevron color={colors.ink} dir="right" /></CircleButton>
+          <CircleButton onPress={() => setDayOffset((d) => d + 1)} label="Next day">
+            <Chevron color={colors.ink} dir="right" />
+          </CircleButton>
         </View>
         {previewOpen && dayOffset === 0 ? (
           <View style={styles.preview}>
@@ -260,8 +278,16 @@ const styles = StyleSheet.create({
   header: { paddingHorizontal: 16, paddingBottom: 10, gap: 10 },
   hrow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   circle: {
-    width: 36, height: 36, borderRadius: 18, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center',
-    shadowColor: colors.ink, shadowOpacity: 0.06, shadowRadius: 8, shadowOffset: { width: 0, height: 3 },
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#fff',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: colors.ink,
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
   },
   circleDark: { backgroundColor: colors.ink },
   toggle: { flexDirection: 'row', padding: 3, borderRadius: 18, backgroundColor: colors.chip },
@@ -274,8 +300,17 @@ const styles = StyleSheet.create({
   preview: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   // Sits on its own light pill so it reads on any part of the sky.
   previewTime: {
-    fontFamily: fonts.bold, fontSize: 15, color: colors.ink, minWidth: 56, textAlign: 'center', fontVariant: ['tabular-nums'],
-    backgroundColor: 'rgba(255,255,255,0.85)', borderRadius: 12, overflow: 'hidden', paddingVertical: 3, paddingHorizontal: 6,
+    fontFamily: fonts.bold,
+    fontSize: 15,
+    color: colors.ink,
+    minWidth: 56,
+    textAlign: 'center',
+    fontVariant: ['tabular-nums'],
+    backgroundColor: 'rgba(255,255,255,0.85)',
+    borderRadius: 12,
+    overflow: 'hidden',
+    paddingVertical: 3,
+    paddingHorizontal: 6,
   },
   pbtn: { backgroundColor: 'rgba(255,255,255,0.85)', borderRadius: 12, paddingHorizontal: 9, height: 26, justifyContent: 'center' },
   pbtnOn: { backgroundColor: colors.accent },
