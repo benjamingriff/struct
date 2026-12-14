@@ -3,6 +3,7 @@ import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import type { Sql } from 'postgres';
 import { ZodError } from 'zod';
+import { plannerMcp } from './mcp.ts';
 import { plannerService } from './service.ts';
 
 type ClerkConfig = {
@@ -41,6 +42,14 @@ export function plannerApi(sql: Sql, { issuer, authorizedParties, ...keys }: Cle
   app.onError((error, c) => {
     if (error instanceof ZodError || error instanceof SyntaxError) return c.json({ error: 'invalid_request' }, 400);
     return c.json({ error: 'internal_error' }, 500);
+  });
+
+  app.all('/mcp', async (c) => {
+    const origin = c.req.header('Origin');
+    if (origin !== undefined && !authorizedParties.includes(origin)) return c.json({ error: 'forbidden_origin' }, 403);
+    if (c.req.method !== 'POST') return c.body(null, 405, { Allow: 'POST' });
+    const response = await plannerMcp(c.req.raw, c.var.planner);
+    return c.newResponse(response.body, response);
   });
 
   app.get('/days/:date', async (c) => c.json(await c.var.planner.day(c.req.param('date'))));
