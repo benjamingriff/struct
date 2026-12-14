@@ -57,11 +57,41 @@ Types and strict schemas live in `src/domain/planner.ts`. A Plan contains `{ dat
 
 - **Mobile** creates `mobilePlanner(baseUrl, { userId, getToken })` from `src/data/planner.ts` for the active Clerk session. Pass the base URL without a trailing slash. Use `day(date)` and `saveDay(plan)` online. Read `cachedDay(date)` explicitly offline. It returns the last cached snapshot or null. Cache keys include server, account and date. Drop the adapter and displayed state on account change. Writes require a connection. HTTP failures throw `PlannerError` with a status code.
 - **Auth** in `server/api.ts` verifies Clerk session tokens locally with the issuer and public key. Missing or invalid sessions return 401. The optional `X-Planner-Account` header protects against session changes (403 on mismatch). Only the verified user ID determines ownership.
-- **MCP** can call `plannerService(sql, authenticatedSubject)` from `server/service.ts` after authenticating the caller. Never accept an account ID from tool arguments. It exposes the same operations as the adapter except caching. Invalid inputs throw Zod errors. A stale `saveDay` returns null.
 
 For a clean offline test after restarting the disposable server, pass a fresh test cache as the third argument to `mobilePlanner`. The default SQLite cache keeps the highest revision for each day, which can outlive a reset of the local fixtures.
 
 The demo screen remains independent of the adapter. Run `npm run verify` and `npm run test:db` to check the app, auth, service, HTTP round trips and conflict handling.
+
+## Local planner MCP
+
+With `npm run api:local` running, connect a Streamable HTTP client to `http://127.0.0.1:8787/mcp`. Send `Authorization: Bearer <token>` on every request using one of the disposable tokens above. Each request uses the same authenticated planner as the API. Tool arguments never select an account.
+
+To try the SDK from the repo root, put a disposable token in the `TOKEN` environment variable and run the following with `node --input-type=module` on stdin.
+
+```js
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+
+const client = new Client({ name: 'local-example', version: '1' });
+await client.connect(new StreamableHTTPClientTransport(new URL('http://127.0.0.1:8787/mcp'), {
+  requestInit: { headers: { Authorization: 'Bearer ' + process.env.TOKEN } },
+}));
+console.log(await client.callTool({ name: 'get_day', arguments: { date: '2026-12-01' } }));
+await client.close();
+```
+
+| Tool | Arguments and result |
+| --- | --- |
+| `get_day` | Pass `{ date }` to read a Plan and its revision. |
+| `set_day` | Send the entire Plan in one atomic write. Returns the saved Plan with its new revision. |
+| `update_day` | Send `date`, `revision` and at least one of `wake`, `bed`, `blocks`. Omitted fields stay unchanged. A supplied list replaces all blocks. Returns the saved Plan. |
+| `list_chunks` | No arguments. Returns `{ chunks }`. |
+| `create_chunk` | Pass `{ title, icon, duration }` to create a template with a new ID. Returns the template. |
+| `get_preferences` | No arguments. Returns the default `{ wake, bed }`. |
+
+Resolve “tomorrow” in the person's local calendar and send YYYY-MM-DD. Use whole minutes from midnight, unique block IDs and non-overlapping intervals within wake and bed. Read the day first and preserve completion when revising it. On a tool error (`isError`), inspect the text. For `revision_conflict`, call `get_day` again and reconcile the person's changes before submitting a new plan.
+
+`npm run test:db` exercises all six tools with the SDK client, two accounts and the mobile adapter, including a stale write after a phone edit.
 
 ## Layout
 
