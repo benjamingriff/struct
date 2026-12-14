@@ -25,11 +25,17 @@ The sample day is in memory, so ticks reset when the app reloads.
 
 ## Checks
 
-Run `npm ci` in each new worktree, then `npm run verify` to run the same checks as CI on pull requests and pushes to main.
+Run `npm ci` in each new worktree, then `npm run verify` for the app checks. CI also runs `npm run test:db` separately.
 It checks formatting, lints the app, runs strict TypeScript and the domain tests, checks SDK compatibility and exports the iOS bundle to `dist/`.
 The SDK check needs network access. The export runs locally without signing or publishing.
 
 Use `npm run format` to apply Prettier and `npm test` to run just the domain tests.
+
+## Planner storage
+
+Run `npm run test:db` with local Docker, Bash and OpenSSL. It starts a disposable Postgres 17 container on a random loopback port, applies `server/migrations/*.sql` in order, loads `server/seed.sql` and removes the container on exit. The fixtures are `user_alex` and `user_sam` on `2026-12-01`. No configured database is needed.
+
+Parse incoming data with `src/domain/planner.ts` before using the account-scoped store in `server/store.ts`. Days use local YYYY-MM-DD keys and minutes from midnight. A new day starts at revision 0. Saving replaces one entire day if the revision matches and returns the next revision, or null on conflict. Preferences are defaults for unsaved days. Each block stores its own details and explicit completion, independent of the chunk library.
 
 ## Layout
 
