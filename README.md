@@ -37,6 +37,32 @@ Run `npm run test:db` with local Docker, Bash and OpenSSL. It starts a disposabl
 
 Parse incoming data with `src/domain/planner.ts` before using the account-scoped store in `server/store.ts`. Days use local YYYY-MM-DD keys and minutes from midnight. A new day starts at revision 0. Saving replaces one entire day if the revision matches and returns the next revision, or null on conflict. Preferences are defaults for unsaved days. Each block stores its own details and explicit completion, independent of the chunk library.
 
+## Local planner API
+
+Run `npm run api:local` with the same prerequisites as `test:db`. It starts a fresh seeded database and Hono on `http://127.0.0.1:8787`. Use either printed token as `Authorization: Bearer <token>`. They expire in one hour. Restarting resets the fixtures and keys. No Clerk account or environment file is required.
+
+```sh
+curl -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8787/days/2026-12-01
+```
+
+| Request | Body and result |
+| --- | --- |
+| GET /days/:date | Returns a Plan. Unsaved dates have revision 0, current preferences and no blocks. |
+| PUT /days | Send the full Plan including date and last read revision. Returns the saved Plan. |
+| GET /preferences, PUT /preferences | Read or replace `{ wake, bed }`. |
+| GET /chunks, PUT /chunks | List chunks or upsert one `{ id, title, icon, duration }`. Duration is in minutes. |
+| DELETE /chunks/:id | Removes a template and returns 204. |
+
+Types and strict schemas live in `src/domain/planner.ts`. A Plan contains `{ date, revision, wake, bed, blocks }`. Each block is `{ id, title, icon, start, end, done }`. Assign a new block ID when scheduling a chunk. Send explicit completion only. Invalid requests return 400. On 409 reload the day and reconcile edits before saving again. Never automatically retry against a newer revision.
+
+- **Mobile** creates `mobilePlanner(baseUrl, { userId, getToken })` from `src/data/planner.ts` for the active Clerk session. Pass the base URL without a trailing slash. Use `day(date)` and `saveDay(plan)` online. Read `cachedDay(date)` explicitly offline. It returns the last cached snapshot or null. Cache keys include server, account and date. Drop the adapter and displayed state on account change. Writes require a connection. HTTP failures throw `PlannerError` with a status code.
+- **Auth** in `server/api.ts` verifies Clerk session tokens locally with the issuer and public key. Missing or invalid sessions return 401. The optional `X-Planner-Account` header protects against session changes (403 on mismatch). Only the verified user ID determines ownership.
+- **MCP** can call `plannerService(sql, authenticatedSubject)` from `server/service.ts` after authenticating the caller. Never accept an account ID from tool arguments. It exposes the same operations as the adapter except caching. Invalid inputs throw Zod errors. A stale `saveDay` returns null.
+
+For a clean offline test after restarting the disposable server, pass a fresh test cache as the third argument to `mobilePlanner`. The default SQLite cache keeps the highest revision for each day, which can outlive a reset of the local fixtures.
+
+The demo screen remains independent of the adapter. Run `npm run verify` and `npm run test:db` to check the app, auth, service, HTTP round trips and conflict handling.
+
 ## Layout
 
 - `src/domain/` contains plain TypeScript for Day state (`day.ts`), schedule validation and Later (`schedule.ts`), timeline layout and the sky gradient.
