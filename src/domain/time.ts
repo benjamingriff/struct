@@ -1,4 +1,4 @@
-// Times of day are plain minutes since local midnight (0..1439).
+// Minutes since local midnight. Only an interval end can be 1440 (24:00).
 export type Minutes = number;
 
 /** "7:05", "18:30". 24-hour, no leading zero on the hour. */

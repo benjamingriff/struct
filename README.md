@@ -18,8 +18,8 @@ Built with Expo (React Native, TypeScript). No Mac is needed to develop, test on
 What to try:
 - Tick tasks off with the circles.
 - Tap **Earlier** to open the list of past tasks. Undone ones have **Later**, which moves them to the next free slot that fits.
-- **Long-press the date** to open a time preview bar (−1h, −15m, +15m, +1h, Live). Use it to see the day and the gradient at other times.
-- The arrows step between days. Only today has sample tasks. Tap the date to come back to today.
+- **Long-press today's date** and adjust the time to preview the day. Ticks and Later moves made at a preview time disappear when you tap Live, close the preview or change dates.
+- The arrows step between days. Tap the date to follow today again. At midnight the live view opens an empty day. The sample plan stays on the date you launched the app.
 
 The sample day is in memory, so ticks reset when the app reloads.
 
@@ -33,7 +33,7 @@ Use `npm run format` to apply Prettier and `npm test` to run just the domain tes
 
 ## Layout
 
-- `src/domain/`: plain TypeScript, no React. Day layout (`timeline.ts`), the sky colours (`sky.ts`), time formatting, the sample day.
+- `src/domain/` contains plain TypeScript for Day state (`day.ts`), schedule validation and Later (`schedule.ts`), timeline layout and the sky gradient.
 - `src/ui/`: the Day screen and its rows.
 - `designs/`: the Paper exports, notes, and the HTML prototype the app follows.
 

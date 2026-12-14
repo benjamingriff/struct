@@ -1,13 +1,14 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { isDark, skyText } from '../domain/sky.ts';
 import { formatClock, formatDuration, type Minutes } from '../domain/time.ts';
 import type { Block } from '../domain/types.ts';
 import { cardShadow, chunkTint, colors, fonts } from './theme.ts';
 import { Chevron, ChunkGlyph, Moon, Sun, Tick } from './icons.tsx';
 
-// Row pieces of the day list. `dark` means the sky behind the row is dark, so text flips light.
+// Each row is anchored to its own sky colour at its vertical centre.
 
-export function TimeLabel({ at, current, dark }: { at: Minutes; current: boolean; dark: boolean }) {
-  const color = current ? (dark ? colors.onDarkAccent : colors.accent) : dark ? colors.onDark : colors.ink2;
+export function TimeLabel({ at, current, sky }: { at: Minutes; current: boolean; sky: string }) {
+  const color = current ? skyText(sky, colors.accent, colors.onDarkAccent) : skyText(sky, colors.ink2, colors.onDark);
   return <Text style={[s.label, { color, fontFamily: current ? fonts.bold : fonts.semibold }]}>{formatClock(at)}</Text>;
 }
 
@@ -63,8 +64,8 @@ export function BlockCard({ block, current, progress, left, onTick }: CardProps)
 }
 
 /** Dotted free-time row. With `fill` it stretches to take up the rest of the screen. */
-export function GapRow({ from, to, fill, dark }: { from: Minutes; to: Minutes; fill: boolean; dark: boolean }) {
-  const dot = dark ? '#8C84B8' : '#A9A4B3';
+export function GapRow({ from, to, fill, sky }: { from: Minutes; to: Minutes; fill: boolean; sky: string }) {
+  const dot = isDark(sky) ? '#8C84B8' : '#A9A4B3';
   return (
     <View style={[s.gap, fill && s.gapFill]}>
       {/* In a fill row the dots are taken out of the flow so they never set its height. */}
@@ -73,31 +74,31 @@ export function GapRow({ from, to, fill, dark }: { from: Minutes; to: Minutes; f
           <View key={i} style={[s.dot, { backgroundColor: dot }]} />
         ))}
       </View>
-      <Text style={[s.gapText, fill && s.gapTextFill, { color: dark ? colors.onDarkMuted : colors.muted }]}>
+      <Text style={[s.gapText, fill && s.gapTextFill, { color: skyText(sky, colors.muted, colors.onDarkMuted) }]}>
         {formatDuration(to - from)} free
       </Text>
     </View>
   );
 }
 
-export function NowRow({ at, until, dark }: { at: Minutes; until: Minutes; dark: boolean }) {
+export function NowRow({ at, until, sky }: { at: Minutes; until: Minutes; sky: string }) {
   return (
     <View style={s.now}>
       <View style={s.pill}>
         <Text style={s.pillText}>{formatClock(at)}</Text>
       </View>
-      <Text style={[s.gapText, { color: dark ? colors.onDarkMuted : colors.muted }]}>
+      <Text style={[s.gapText, { color: skyText(sky, colors.muted, colors.onDarkMuted) }]}>
         {formatDuration(until - at)} free until {formatClock(until)}
       </Text>
     </View>
   );
 }
 
-export function DayMarker({ kind, at, dark }: { kind: 'wake' | 'bed'; at: Minutes; dark: boolean }) {
+export function DayMarker({ kind, at, sky }: { kind: 'wake' | 'bed'; at: Minutes; sky: string }) {
   return (
     <View style={s.marker}>
       <View style={[s.icon, { backgroundColor: kind === 'wake' ? '#FDEBD3' : '#E6E2F7' }]}>{kind === 'wake' ? <Sun /> : <Moon />}</View>
-      <Text style={[s.markerText, { color: dark ? colors.onDark : colors.ink2 }]}>{formatClock(at)}</Text>
+      <Text style={[s.markerText, { color: skyText(sky, colors.ink2, colors.onDark) }]}>{formatClock(at)}</Text>
     </View>
   );
 }
@@ -196,7 +197,7 @@ const s = StyleSheet.create({
   stack: { flexDirection: 'row' },
   stackItem: { borderWidth: 2, borderColor: '#fff', borderRadius: 14 },
   esumText: { flex: 1, fontFamily: fonts.semibold, fontSize: 14, color: colors.ink },
-  esumMuted: { fontFamily: fonts.medium, color: colors.muted },
+  esumMuted: { fontFamily: fonts.medium, color: colors.earlierMuted },
   prow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -207,9 +208,9 @@ const s = StyleSheet.create({
     borderRadius: 12,
     backgroundColor: 'rgba(255,255,255,0.74)',
   },
-  prowTime: { width: 78, fontFamily: fonts.semibold, fontSize: 12, color: colors.muted, fontVariant: ['tabular-nums'] },
+  prowTime: { width: 78, fontFamily: fonts.semibold, fontSize: 12, color: colors.earlierMuted, fontVariant: ['tabular-nums'] },
   prowTitle: { flex: 1, fontFamily: fonts.semibold, fontSize: 14, color: colors.ink },
-  prowDone: { color: colors.faint, textDecorationLine: 'line-through' },
+  prowDone: { color: colors.earlierMuted, textDecorationLine: 'line-through' },
   later: { backgroundColor: colors.ink, borderRadius: 12, height: 24, paddingHorizontal: 10, justifyContent: 'center' },
   laterText: { fontFamily: fonts.bold, fontSize: 12, color: '#fff' },
 });
