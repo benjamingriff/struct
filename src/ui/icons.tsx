@@ -57,7 +57,13 @@ export function ChunkGlyph({ icon, color, size = 16 }: P & { icon: ChunkIcon }) 
 
 export const Sun = () => (
   <Svg width={18} height={18} viewBox="0 0 18 18">
-    <Path d="M4 12.5a5 5 0 0 1 10 0M1.5 12.5h15M9 2.5v2.2M3.4 6.4l1.4 1.4M14.6 6.4l-1.4 1.4M5.5 15.5h7" fill="none" stroke="#C9731F" strokeWidth={1.6} strokeLinecap="round" />
+    <Path
+      d="M4 12.5a5 5 0 0 1 10 0M1.5 12.5h15M9 2.5v2.2M3.4 6.4l1.4 1.4M14.6 6.4l-1.4 1.4M5.5 15.5h7"
+      fill="none"
+      stroke="#C9731F"
+      strokeWidth={1.6}
+      strokeLinecap="round"
+    />
   </Svg>
 );
 

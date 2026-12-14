@@ -6,10 +6,23 @@ import type { Minutes } from './time.ts';
  * in violet night.
  */
 const SKY: readonly (readonly [Minutes, string])[] = [
-  [360, '#1C2544'], [400, '#33406A'], [435, '#7C7A9E'], [465, '#D9A79A'], [500, '#F4CDB0'],
-  [570, '#FAE6CF'], [660, '#FFF6E8'], [720, '#FFFCF5'], [800, '#FFF7EA'], [930, '#FBEBD5'],
-  [1020, '#F6D6BC'], [1080, '#EDB7A6'], [1140, '#C08FB0'], [1200, '#7D67A3'], [1270, '#463A7A'],
-  [1340, '#28204A'], [1380, '#1B1533'],
+  [360, '#1C2544'],
+  [400, '#33406A'],
+  [435, '#7C7A9E'],
+  [465, '#D9A79A'],
+  [500, '#F4CDB0'],
+  [570, '#FAE6CF'],
+  [660, '#FFF6E8'],
+  [720, '#FFFCF5'],
+  [800, '#FFF7EA'],
+  [930, '#FBEBD5'],
+  [1020, '#F6D6BC'],
+  [1080, '#EDB7A6'],
+  [1140, '#C08FB0'],
+  [1200, '#7D67A3'],
+  [1270, '#463A7A'],
+  [1340, '#28204A'],
+  [1380, '#1B1533'],
 ];
 
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
@@ -17,7 +30,16 @@ const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 
 /** Blend two #rrggbb colours; t=0 gives a, t=1 gives b. */
 export function mix(a: string, b: string, t: number): string {
   const [ca, cb] = [rgb(a), rgb(b)];
-  return '#' + ca.map((v, i) => Math.round(v + (cb[i] - v) * t).toString(16).padStart(2, '0')).join('');
+  return (
+    '#' +
+    ca
+      .map((v, i) =>
+        Math.round(v + (cb[i] - v) * t)
+          .toString(16)
+          .padStart(2, '0'),
+      )
+      .join('')
+  );
 }
 
 /** Sky colour at a time of day, interpolated between the stops above. */

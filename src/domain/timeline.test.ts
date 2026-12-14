@@ -11,11 +11,16 @@ const date = new Date(2026, 11, 1);
 function shape(rows: Row[]): string[] {
   return rows.map((r) => {
     switch (r.kind) {
-      case 'label': return `label ${r.at}${r.current ? '*' : ''}`;
-      case 'block': return `block ${r.block.id}${r.current ? '*' : ''}`;
-      case 'gap': return `gap ${r.to - r.from}${r.fill ? ' fill' : ''}`;
-      case 'now': return `now ${r.at}>${r.until}`;
-      default: return r.kind;
+      case 'label':
+        return `label ${r.at}${r.current ? '*' : ''}`;
+      case 'block':
+        return `block ${r.block.id}${r.current ? '*' : ''}`;
+      case 'gap':
+        return `gap ${r.to - r.from}${r.fill ? ' fill' : ''}`;
+      case 'now':
+        return `now ${r.at}>${r.until}`;
+      default:
+        return r.kind;
     }
   });
 }
@@ -23,13 +28,22 @@ function shape(rows: Row[]): string[] {
 test('mid-lunch: past folds away, lunch is current, evening gap fills', () => {
   const now = at(12, 50);
   const view = buildDay(sampleDay(date, now), now);
-  assert.deepEqual(view.earlier.map((b) => b.id), ['run', 'deep', 'admin']);
+  assert.deepEqual(
+    view.earlier.map((b) => b.id),
+    ['run', 'deep', 'admin'],
+  );
   assert.deepEqual(shape(view.rows), [
-    `label ${at(12, 30)}*`, 'block lunch*', `label ${at(13, 15)}`,
+    `label ${at(12, 30)}*`,
+    'block lunch*',
+    `label ${at(13, 15)}`,
     'gap 255',
-    `label ${at(17, 30)}`, 'block walk', `label ${at(18)}`,
+    `label ${at(17, 30)}`,
+    'block walk',
+    `label ${at(18)}`,
     'gap 15',
-    `label ${at(18, 15)}`, 'block dinner', `label ${at(18, 55)}`,
+    `label ${at(18, 15)}`,
+    'block dinner',
+    `label ${at(18, 55)}`,
     'gap 215 fill',
     'bed',
   ]);

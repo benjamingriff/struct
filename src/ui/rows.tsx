@@ -41,7 +41,9 @@ export function BlockCard({ block, current, progress, left, onTick }: CardProps)
   const line = (
     <View style={s.cardLine}>
       <View style={s.name}>
-        <Text style={s.title} numberOfLines={1}>{block.title}</Text>
+        <Text style={s.title} numberOfLines={1}>
+          {block.title}
+        </Text>
         <Text style={s.dur}>{formatDuration(block.end - block.start)}</Text>
       </View>
       {current ? <Text style={s.left}>{formatDuration(left)} left</Text> : null}
@@ -81,7 +83,9 @@ export function GapRow({ from, to, fill, dark }: { from: Minutes; to: Minutes; f
 export function NowRow({ at, until, dark }: { at: Minutes; until: Minutes; dark: boolean }) {
   return (
     <View style={s.now}>
-      <View style={s.pill}><Text style={s.pillText}>{formatClock(at)}</Text></View>
+      <View style={s.pill}>
+        <Text style={s.pillText}>{formatClock(at)}</Text>
+      </View>
       <Text style={[s.gapText, { color: dark ? colors.onDarkMuted : colors.muted }]}>
         {formatDuration(until - at)} free until {formatClock(until)}
       </Text>
@@ -124,10 +128,16 @@ export function EarlierSummary({ blocks, open, onToggle }: { blocks: Block[]; op
 export function EarlierRow({ block, onTick, onLater }: { block: Block; onTick: () => void; onLater?: () => void }) {
   return (
     <View style={s.prow}>
-      <Text style={s.prowTime}>{formatClock(block.start)}–{formatClock(block.end)}</Text>
-      <Text style={[s.prowTitle, block.done && s.prowDone]} numberOfLines={1}>{block.title}</Text>
+      <Text style={s.prowTime}>
+        {formatClock(block.start)}–{formatClock(block.end)}
+      </Text>
+      <Text style={[s.prowTitle, block.done && s.prowDone]} numberOfLines={1}>
+        {block.title}
+      </Text>
       {onLater && !block.done ? (
-        <Pressable onPress={onLater} style={s.later} hitSlop={6}><Text style={s.laterText}>Later</Text></Pressable>
+        <Pressable onPress={onLater} style={s.later} hitSlop={6}>
+          <Text style={s.laterText}>Later</Text>
+        </Pressable>
       ) : (
         <ChunkIconCircle block={block} size={24} />
       )}
@@ -143,8 +153,17 @@ const s = StyleSheet.create({
   checkDone: { backgroundColor: colors.ink },
   card: { backgroundColor: '#fff', borderRadius: 14, paddingVertical: 8, paddingLeft: 14, paddingRight: 12 },
   cardActive: {
-    borderWidth: 1.5, borderColor: colors.accentLine, paddingTop: 6.5, paddingBottom: 8.5, paddingLeft: 12.5, paddingRight: 10.5, gap: 7,
-    shadowColor: colors.accent, shadowOpacity: 0.12, shadowRadius: 12, shadowOffset: { width: 0, height: 6 },
+    borderWidth: 1.5,
+    borderColor: colors.accentLine,
+    paddingTop: 6.5,
+    paddingBottom: 8.5,
+    paddingLeft: 12.5,
+    paddingRight: 10.5,
+    gap: 7,
+    shadowColor: colors.accent,
+    shadowOpacity: 0.12,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 6 },
   },
   cardLine: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   name: { flex: 1, flexDirection: 'row', alignItems: 'baseline', gap: 7, minWidth: 0 },
@@ -166,16 +185,27 @@ const s = StyleSheet.create({
   marker: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 30, paddingLeft: 2 },
   markerText: { fontFamily: fonts.bold, fontSize: 13, fontVariant: ['tabular-nums'] },
   esum: {
-    flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9, paddingHorizontal: 12,
-    borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.8)',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 9,
+    paddingHorizontal: 12,
+    borderRadius: 14,
+    backgroundColor: 'rgba(255,255,255,0.8)',
   },
   stack: { flexDirection: 'row' },
   stackItem: { borderWidth: 2, borderColor: '#fff', borderRadius: 14 },
   esumText: { flex: 1, fontFamily: fonts.semibold, fontSize: 14, color: colors.ink },
   esumMuted: { fontFamily: fonts.medium, color: colors.muted },
   prow: {
-    flexDirection: 'row', alignItems: 'center', gap: 10, height: 40, paddingLeft: 14, paddingRight: 12,
-    borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.74)',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    height: 40,
+    paddingLeft: 14,
+    paddingRight: 12,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255,255,255,0.74)',
   },
   prowTime: { width: 78, fontFamily: fonts.semibold, fontSize: 12, color: colors.muted, fontVariant: ['tabular-nums'] },
   prowTitle: { flex: 1, fontFamily: fonts.semibold, fontSize: 14, color: colors.ink },

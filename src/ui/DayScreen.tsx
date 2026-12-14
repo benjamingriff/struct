@@ -175,8 +175,14 @@ export function DayScreen() {
   // Paint the stops that fall on screen exactly, with the colours at the two screen edges.
   const fallback = skyAt(Math.max(now, plan.wake));
   const inside = stops.filter((st) => st.y > 0 && st.y < screenH);
-  const gradientColors = (stops.length ? [colorAtY(stops, 0), ...inside.map((st) => st.color), colorAtY(stops, screenH)] : [fallback, fallback]) as unknown as readonly [string, string, ...string[]];
-  const gradientLocations = (stops.length ? [0, ...inside.map((st) => st.y / screenH), 1] : [0, 1]) as unknown as readonly [number, number, ...number[]];
+  const gradientColors = (stops.length
+    ? [colorAtY(stops, 0), ...inside.map((st) => st.color), colorAtY(stops, screenH)]
+    : [fallback, fallback]) as unknown as readonly [string, string, ...string[]];
+  const gradientLocations = (stops.length ? [0, ...inside.map((st) => st.y / screenH), 1] : [0, 1]) as unknown as readonly [
+    number,
+    number,
+    ...number[],
+  ];
   const headerDark = isDark(stops.length ? colorAtY(stops, headerH * 0.6) : fallback);
   const statusDark = isDark(stops.length ? colorAtY(stops, insets.top / 2) : fallback);
 
@@ -189,15 +195,25 @@ export function DayScreen() {
 
       <View style={[styles.header, { paddingTop: insets.top + 6 }]} onLayout={(e) => setHeaderH(e.nativeEvent.layout.height)}>
         <View style={styles.hrow}>
-          <CircleButton onPress={comingSoon('Your account')} label="Account"><Person color={colors.ink} /></CircleButton>
+          <CircleButton onPress={comingSoon('Your account')} label="Account">
+            <Person color={colors.ink} />
+          </CircleButton>
           <View style={styles.toggle}>
-            <View style={[styles.seg, styles.segOn]}><Text style={styles.segOnText}>Day</Text></View>
-            <Pressable style={styles.seg} onPress={comingSoon('The week view')}><Text style={styles.segText}>Week</Text></Pressable>
+            <View style={[styles.seg, styles.segOn]}>
+              <Text style={styles.segOnText}>Day</Text>
+            </View>
+            <Pressable style={styles.seg} onPress={comingSoon('The week view')}>
+              <Text style={styles.segText}>Week</Text>
+            </Pressable>
           </View>
-          <CircleButton dark onPress={comingSoon('Adding chunks')} label="Add chunk"><Plus color="#fff" /></CircleButton>
+          <CircleButton dark onPress={comingSoon('Adding chunks')} label="Add chunk">
+            <Plus color="#fff" />
+          </CircleButton>
         </View>
         <View style={styles.hrow}>
-          <CircleButton onPress={() => setDayOffset((d) => d - 1)} label="Previous day"><Chevron color={colors.ink} dir="left" /></CircleButton>
+          <CircleButton onPress={() => setDayOffset((d) => d - 1)} label="Previous day">
+            <Chevron color={colors.ink} dir="left" />
+          </CircleButton>
           <Pressable
             onPress={() => setDayOffset(0)}
             onLongPress={() => {
@@ -212,7 +228,9 @@ export function DayScreen() {
               {formatDayTitle(plan.date)}
             </Text>
           </Pressable>
-          <CircleButton onPress={() => setDayOffset((d) => d + 1)} label="Next day"><Chevron color={colors.ink} dir="right" /></CircleButton>
+          <CircleButton onPress={() => setDayOffset((d) => d + 1)} label="Next day">
+            <Chevron color={colors.ink} dir="right" />
+          </CircleButton>
         </View>
         {previewOpen && dayOffset === 0 ? (
           <View style={styles.preview}>
@@ -260,8 +278,16 @@ const styles = StyleSheet.create({
   header: { paddingHorizontal: 16, paddingBottom: 10, gap: 10 },
   hrow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   circle: {
-    width: 36, height: 36, borderRadius: 18, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center',
-    shadowColor: colors.ink, shadowOpacity: 0.06, shadowRadius: 8, shadowOffset: { width: 0, height: 3 },
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#fff',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: colors.ink,
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
   },
   circleDark: { backgroundColor: colors.ink },
   toggle: { flexDirection: 'row', padding: 3, borderRadius: 18, backgroundColor: colors.chip },
@@ -274,8 +300,17 @@ const styles = StyleSheet.create({
   preview: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   // Sits on its own light pill so it reads on any part of the sky.
   previewTime: {
-    fontFamily: fonts.bold, fontSize: 15, color: colors.ink, minWidth: 56, textAlign: 'center', fontVariant: ['tabular-nums'],
-    backgroundColor: 'rgba(255,255,255,0.85)', borderRadius: 12, overflow: 'hidden', paddingVertical: 3, paddingHorizontal: 6,
+    fontFamily: fonts.bold,
+    fontSize: 15,
+    color: colors.ink,
+    minWidth: 56,
+    textAlign: 'center',
+    fontVariant: ['tabular-nums'],
+    backgroundColor: 'rgba(255,255,255,0.85)',
+    borderRadius: 12,
+    overflow: 'hidden',
+    paddingVertical: 3,
+    paddingHorizontal: 6,
   },
   pbtn: { backgroundColor: 'rgba(255,255,255,0.85)', borderRadius: 12, paddingHorizontal: 9, height: 26, justifyContent: 'center' },
   pbtnOn: { backgroundColor: colors.accent },

@@ -12,7 +12,10 @@ test('sky is dark at both ends of the day and light at midday', () => {
 });
 
 test('colorAtY interpolates between stops and clamps at the ends', () => {
-  const stops = [{ y: 0, color: '#000000' }, { y: 100, color: '#ffffff' }];
+  const stops = [
+    { y: 0, color: '#000000' },
+    { y: 100, color: '#ffffff' },
+  ];
   assert.equal(colorAtY(stops, -10), '#000000');
   assert.equal(colorAtY(stops, 50), '#808080');
   assert.equal(colorAtY(stops, 500), '#ffffff');
