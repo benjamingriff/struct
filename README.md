@@ -96,9 +96,9 @@ Resolve “tomorrow” in the person's local calendar and send YYYY-MM-DD. Use w
 
 ## Layout
 
-- `src/domain/` contains plain TypeScript for Day state (`day.ts`), schedule validation and Later (`schedule.ts`), timeline layout and the sky gradient.
-- `src/ui/`: the Day screen and its rows.
-- `designs/`: the Paper exports, notes, and the HTML prototype the app follows.
+- `src/domain/` contains plain TypeScript for Day state (`day.ts`), schedule validation and Later (`schedule.ts`) and timeline layout (`timeline.ts`).
+- `src/ui/`: the Day and Planning screens, which share the timeline rows in `rows.tsx`.
+- [Design archive](designs/archive/README.md) includes screenshots of Day and Planning, earlier designs and interactive prototypes.
 
 ## Releasing without a Mac
 

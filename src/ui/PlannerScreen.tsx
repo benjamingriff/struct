@@ -188,7 +188,7 @@ function SelectedDay({ source, date, now, tomorrow, planning, toggle, navigate, 
     );
   return (
     <DayScreen
-      header={header}
+      header={header('#FFFFFF')}
       plan={{ ...day, date, blocks: preview?.blocks ?? day.blocks }}
       now={preview?.minute ?? now}
       preview={preview}

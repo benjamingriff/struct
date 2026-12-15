@@ -4,6 +4,8 @@
 
 We chose [A · Current task](../day-black/A-task.png). Day keeps Planning's layout and shows elapsed time under the current task or free interval. The other two options explore a whole-day bar.
 
+The implemented Day screen in Expo Web at 393 × 852 shows [Lunch at 12:50](day-progress/lunch.png) and [free time at 16:00](day-progress/free.png).
+
 [Compare the three designs](https://ktb8144kloy9.postplan.dev/v/1) or open the [self-contained mockup](../day-black/index.html) offline. The PNGs show a 393 × 852 pt layout at 2× with a simulated status bar.
 
 - [A · Current task](../day-black/A-task.png)
