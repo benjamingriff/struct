@@ -19,6 +19,8 @@ The standalone app stores two local profiles in SQLite. Tap the initials to swit
 
 - Tick a task in Day, including tasks under Earlier. Time passing never completes it.
 - In Planning, open Earlier and choose Later on an unfinished flexible task. Review the next available time before applying. Undo restores the schedule and keeps your ticks.
+- In Planning, tap a free interval or Add block to schedule a reusable chunk, a one-off or protected time. Editing a copy leaves its template alone.
+- Drag a grip or use Change order. Review the recalculated times before applying. Fixed starts and protected breaks stay put. Tap a block for exact start (HHMM or H:MM), duration in minutes, or removal. Turn off Fixed start before moving a locked task.
 - Long-press today's date for a time preview. Preview ticks never save. Tap Live or change dates to leave.
 - Navigate from today forward. Tap the date to return to today and reload. Nothing rolls into tomorrow automatically.
 

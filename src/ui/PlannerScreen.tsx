@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Storage } from 'expo-sqlite/kv-store';
 import { localPlanner, loadDay, type Planner, type Snapshot } from '../data/days.ts';
@@ -116,6 +116,7 @@ function SelectedDay({ source, date, now, tomorrow, planning, toggle, navigate, 
     }
   }
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
   const header = (color: string) => (
     <View style={[s.header, { paddingTop: insets.top + 2 }]} pointerEvents={busy ? 'none' : 'auto'}>
       <View style={s.row}>
@@ -155,7 +156,7 @@ function SelectedDay({ source, date, now, tomorrow, planning, toggle, navigate, 
           accessibilityHint={!planning && now >= 0 ? 'Tap for today. Long-press to preview other times.' : 'Return to today'}
           onLongPress={!planning && now >= 0 && day ? () => setPreview(preview ? null : { minute: now, blocks: day.blocks }) : undefined}
         >
-          <Text style={[s.title, { color }]} numberOfLines={1} adjustsFontSizeToFit>
+          <Text style={[s.title, { color }, width < 380 && { fontSize: 18 }]} numberOfLines={1} adjustsFontSizeToFit>
             {formatDayTitle(date)}
           </Text>
         </Pressable>
@@ -175,6 +176,7 @@ function SelectedDay({ source, date, now, tomorrow, planning, toggle, navigate, 
   if (planning)
     return (
       <Planning
+        chunks={planner.chunks}
         header={header('#FFFFFF')}
         day={day}
         now={now}
