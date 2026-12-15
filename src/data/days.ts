@@ -1,9 +1,9 @@
 import { dateKey } from '../domain/day.ts';
-import { plan, type Plan } from '../domain/planner.ts';
+import { plan, type Plan, type Chunk } from '../domain/planner.ts';
 import { DEFAULT_BED, DEFAULT_WAKE, sampleDay } from '../domain/sample.ts';
 import { PlannerError, type mobilePlanner, type Cache } from './planner.ts';
 
-export type Planner = Pick<ReturnType<typeof mobilePlanner>, 'day' | 'saveDay' | 'cachedDay'>;
+export type Planner = Pick<ReturnType<typeof mobilePlanner>, 'day' | 'saveDay' | 'cachedDay' | 'chunks'>;
 
 // Local profiles use the same revision and calendar semantics as a connected session.
 export function localPlanner(person: string, storage: Cache, launch = new Date()): Planner {
@@ -24,6 +24,11 @@ export function localPlanner(person: string, storage: Cache, launch = new Date()
         return JSON.stringify(saved);
       });
       return saved;
+    },
+    async chunks(): Promise<Chunk[]> {
+      return sampleDay(launch)
+        .blocks.filter((b) => ['deep', 'walk', 'lunch', 'inbox', 'dinner'].includes(b.id))
+        .map(({ id, title, icon, start, end }) => ({ id, title, icon, duration: end - start }));
     },
     async cachedDay() {
       return null;

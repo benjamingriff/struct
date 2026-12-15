@@ -33,16 +33,21 @@ export function moveLater<T extends Slot & Pick<Block, 'done' | 'timing'>>(plan:
   const target = plan.blocks.find((b) => b.id === id);
   if (!target || target.done || locked(target) || target.end > now) return null;
   const length = target.end - target.start;
-  const busy = plan.blocks.filter((b) => b.end > now).sort((a, b) => a.start - b.start);
-  let at = Math.ceil(now / 5) * 5;
-  for (const b of busy) {
-    if (b.start - at >= length) break;
-    at = Math.max(at, b.end);
-  }
-  if (at + length > plan.bed) return null;
+  const at = firstFree(plan, Math.ceil(now / 5) * 5, length);
+  if (at === null) return null;
   return plan.blocks.map((b) => (b.id === id ? { ...b, start: at, end: at + length } : b));
 }
 
 export function locked(block: Pick<Block, 'timing'>) {
   return block.timing === 'fixed' || block.timing === 'clear';
+}
+
+/** Earliest whole interval that fits, keeping existing starts and ends exact. */
+export function firstFree({ blocks, wake, bed }: Schedule, from: number, length: number) {
+  let at = Math.max(wake, from);
+  for (const b of [...blocks].sort((a, b) => a.start - b.start)) {
+    if (at + length <= b.start) break;
+    at = Math.max(at, b.end);
+  }
+  return at + length <= bed ? at : null;
 }
