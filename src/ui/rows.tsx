@@ -1,16 +1,11 @@
+import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { isDark, skyText } from '../domain/sky.ts';
-import { formatClock, formatDuration, type Minutes } from '../domain/time.ts';
 import type { Block } from '../domain/types.ts';
-import { cardShadow, chunkTint, colors, fonts } from './theme.ts';
+import { chunkTint, colors, fonts } from './theme.ts';
 import { Chevron, ChunkGlyph, Moon, Sun, Tick } from './icons.tsx';
 
-// Each row is anchored to its own sky colour at its vertical centre.
-
-export function TimeLabel({ at, current, sky }: { at: Minutes; current: boolean; sky: string }) {
-  const color = current ? skyText(sky, colors.accent, colors.onDarkAccent) : skyText(sky, colors.ink2, colors.onDark);
-  return <Text style={[s.label, { color, fontFamily: current ? fonts.bold : fonts.semibold }]}>{formatClock(at)}</Text>;
-}
+// Building blocks of the black timeline shared by Day and Planning: a time column,
+// an icon rail, then the row's content and a 24pt trailing slot.
 
 export function ChunkIconCircle({ block, size = 28 }: { block: Block; size?: number }) {
   const tint = chunkTint[block.icon];
@@ -21,104 +16,62 @@ export function ChunkIconCircle({ block, size = 28 }: { block: Block; size?: num
   );
 }
 
-export function CheckButton({ done, onPress, label, size = 24 }: { done: boolean; onPress?: () => void; label: string; size?: number }) {
+/** The rail column: a vertical line with an icon, marker or glyph centred on it. `line` trims it at the day's ends. */
+export function Rail({ children, line = 'full' }: { children?: ReactNode; line?: 'full' | 'below' | 'above' | 'none' }) {
+  return (
+    <View style={timeline.axis}>
+      {line !== 'none' ? <View style={[timeline.line, line === 'below' && { top: '50%' }, line === 'above' && { bottom: '50%' }]} /> : null}
+      {children}
+    </View>
+  );
+}
+
+/** Sun at wake-up, moon at bedtime. */
+export function DayMarker({ kind }: { kind: 'wake' | 'bed' }) {
+  return <View style={[s.icon, { backgroundColor: kind === 'wake' ? '#FDEBD3' : '#E6E2F7' }]}>{kind === 'wake' ? <Sun /> : <Moon />}</View>;
+}
+
+export function CheckButton({ done, current, onPress, label }: { done: boolean; current?: boolean; onPress?: () => void; label: string }) {
   return (
     <Pressable
       onPress={onPress}
       disabled={!onPress}
-      hitSlop={10}
+      hitSlop={12}
       accessibilityRole="checkbox"
       accessibilityLabel={label}
       aria-checked={done}
-      style={[s.check, { width: size, height: size, borderRadius: size / 2 }, done && s.checkDone]}
+      style={timeline.handle}
     >
-      {done ? <Tick color="#fff" /> : null}
+      <View style={[s.check, current && s.checkCurrent, done && s.checkDone]}>{done ? <Tick color={colors.ink} /> : null}</View>
     </Pressable>
   );
 }
 
-type CardProps = { block: Block; current: boolean; progress: number; left: Minutes; onTick?: () => void };
-
-export function BlockCard({ block, current, progress, left, onTick }: CardProps) {
-  const line = (
-    <View style={s.cardLine}>
-      <View style={s.name}>
-        <Text style={s.title} numberOfLines={1}>
-          {block.title}
-        </Text>
-        <Text style={s.dur}>{formatDuration(block.end - block.start)}</Text>
-      </View>
-      {current ? <Text style={s.left}>{formatDuration(left)} left</Text> : null}
-      <ChunkIconCircle block={block} />
-      <CheckButton done={block.done} onPress={onTick} label={block.title} />
-    </View>
-  );
-  if (!current) return <View style={[s.card, cardShadow]}>{line}</View>;
+/** Thin elapsed bar under the active row's title. `value` runs from 0 to 1. */
+export function Progress({ value, label, text }: { value: number; label: string; text: string }) {
+  const percent = Math.round(Math.min(1, Math.max(0, value)) * 100);
   return (
-    <View style={[s.card, s.cardActive]}>
-      {line}
-      <View style={s.bar}>
-        <View style={[s.barFill, { width: `${Math.round(progress * 100)}%` }]} />
-      </View>
-    </View>
-  );
-}
-
-/** Dotted free-time row. With `fill` it stretches to take up the rest of the screen. */
-export function GapRow({ from, to, fill, sky }: { from: Minutes; to: Minutes; fill: boolean; sky: string }) {
-  const dot = isDark(sky) ? '#8C84B8' : '#A9A4B3';
-  return (
-    <View style={[s.gap, fill && s.gapFill]}>
-      {/* In a fill row the dots are taken out of the flow so they never set its height. */}
-      <View style={fill ? s.dotsFill : s.dots}>
-        {Array.from({ length: fill ? 120 : 3 }, (_, i) => (
-          <View key={i} style={[s.dot, { backgroundColor: dot }]} />
-        ))}
-      </View>
-      <Text style={[s.gapText, fill && s.gapTextFill, { color: skyText(sky, colors.muted, colors.onDarkMuted) }]}>
-        {formatDuration(to - from)} free
-      </Text>
-    </View>
-  );
-}
-
-export function NowRow({ at, until, sky }: { at: Minutes; until: Minutes; sky: string }) {
-  return (
-    <View style={s.now}>
-      <View style={s.pill}>
-        <Text style={s.pillText}>{formatClock(at)}</Text>
-      </View>
-      <Text style={[s.gapText, { color: skyText(sky, colors.muted, colors.onDarkMuted) }]}>
-        {formatDuration(until - at)} free until {formatClock(until)}
-      </Text>
-    </View>
-  );
-}
-
-export function DayMarker({ kind, at, sky }: { kind: 'wake' | 'bed'; at: Minutes; sky: string }) {
-  return (
-    <View style={s.marker}>
-      <View style={[s.icon, { backgroundColor: kind === 'wake' ? '#FDEBD3' : '#E6E2F7' }]}>{kind === 'wake' ? <Sun /> : <Moon />}</View>
-      <Text style={[s.markerText, { color: skyText(sky, colors.ink2, colors.onDark) }]}>{formatClock(at)}</Text>
+    <View
+      role="progressbar"
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={percent}
+      aria-valuetext={text}
+      style={s.track}
+    >
+      <View style={[s.fill, { width: `${percent}%` }]} />
     </View>
   );
 }
 
 /** Folded summary of everything that has already ended today. Tap to open the list. */
-export function EarlierSummary({ blocks, open, onToggle, dark }: { dark?: boolean; blocks: Block[]; open: boolean; onToggle: () => void }) {
+export function EarlierSummary({ blocks, open, onToggle }: { blocks: Block[]; open: boolean; onToggle: () => void }) {
   const done = blocks.filter((b) => b.done).length;
   const notDone = blocks.length - done;
   const summary = [done && `${done} done`, notDone && `${notDone} not done`].filter(Boolean).join(' · ');
   return (
-    <Pressable
-      onPress={onToggle}
-      style={[
-        s.esum,
-        dark && { backgroundColor: '#000', paddingHorizontal: 0, borderBottomWidth: 1, borderColor: '#302D37', borderRadius: 0 },
-      ]}
-      accessibilityRole="button"
-      aria-expanded={open}
-    >
+    <Pressable onPress={onToggle} style={s.esum} accessibilityRole="button" aria-expanded={open}>
       <View style={s.stack}>
         {blocks.slice(0, 3).map((b, i) => (
           <View key={b.id} style={[s.stackItem, i > 0 && { marginLeft: -7 }]}>
@@ -126,92 +79,48 @@ export function EarlierSummary({ blocks, open, onToggle, dark }: { dark?: boolea
           </View>
         ))}
       </View>
-      <Text style={[s.esumText, dark && { color: '#fff' }]} numberOfLines={1}>
-        Earlier <Text style={[s.esumMuted, dark && { color: '#AAA5B5' }]}>· {summary}</Text>
+      <Text style={s.esumText} numberOfLines={1}>
+        Earlier <Text style={s.esumMuted}>· {summary}</Text>
       </Text>
-      <Chevron color={colors.muted} dir={open ? 'up' : 'down'} />
+      <Chevron color={colors.chevron} dir={open ? 'up' : 'down'} />
     </Pressable>
   );
 }
 
-/** One past block in the opened Earlier list. */
-export function EarlierRow({ block, onTick }: { block: Block; onTick?: () => void }) {
-  return (
-    <View style={s.prow}>
-      <Text style={s.prowTime}>
-        {formatClock(block.start)}–{formatClock(block.end)}
-      </Text>
-      <Text style={[s.prowTitle, block.done && s.prowDone]} numberOfLines={1}>
-        {block.title}
-      </Text>
-      <ChunkIconCircle block={block} size={24} />
-      <CheckButton done={block.done} onPress={onTick} label={block.title} size={22} />
-    </View>
-  );
-}
+/** Row, column and text styles both modes share, so switching mode keeps every row in place. */
+export const timeline = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 44 },
+  task: { minHeight: 60 },
+  time: { width: 46, textAlign: 'right', fontFamily: fonts.semibold, fontSize: 13, color: colors.time, fontVariant: ['tabular-nums'] },
+  axis: { width: 28, alignSelf: 'stretch', justifyContent: 'center', alignItems: 'center' },
+  line: { position: 'absolute', width: 1, top: 0, bottom: 0, backgroundColor: colors.rail },
+  name: { flex: 1, color: '#FFF', fontSize: 16, fontFamily: fonts.semibold },
+  done: { textDecorationLine: 'line-through', color: colors.muted },
+  // Masks the rail behind text glyphs.
+  small: { color: colors.muted, fontSize: 14, fontFamily: fonts.medium, backgroundColor: '#000' },
+  accent: { color: colors.onDarkAccent },
+  handle: { width: 24, alignItems: 'center' },
+  action: { fontSize: 15, fontFamily: fonts.bold, color: colors.onDarkAccent, paddingVertical: 12 },
+});
 
 const s = StyleSheet.create({
-  label: { paddingLeft: 4, fontSize: 13, lineHeight: 15, fontVariant: ['tabular-nums'] },
   icon: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  check: { borderWidth: 1.6, borderColor: colors.ink, alignItems: 'center', justifyContent: 'center' },
-  checkDone: { backgroundColor: colors.ink },
-  card: { backgroundColor: '#fff', borderRadius: 14, paddingVertical: 8, paddingLeft: 14, paddingRight: 12 },
-  cardActive: {
-    borderWidth: 1.5,
-    borderColor: colors.accentLine,
-    paddingTop: 6.5,
-    paddingBottom: 8.5,
-    paddingLeft: 12.5,
-    paddingRight: 10.5,
-    gap: 7,
-    shadowColor: colors.accent,
-    shadowOpacity: 0.12,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 6 },
-  },
-  cardLine: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  name: { flex: 1, flexDirection: 'row', alignItems: 'baseline', gap: 7, minWidth: 0 },
-  title: { fontFamily: fonts.semibold, fontSize: 15, lineHeight: 20, color: colors.ink, flexShrink: 1 },
-  dur: { fontFamily: fonts.medium, fontSize: 14, lineHeight: 20, color: colors.muted },
-  left: { fontFamily: fonts.bold, fontSize: 13, color: colors.accent },
-  bar: { height: 4, borderRadius: 2, backgroundColor: colors.accentSoft, overflow: 'hidden' },
-  barFill: { height: 4, borderRadius: 2, backgroundColor: colors.accentLine },
-  gap: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 22, paddingLeft: 12 },
-  gapFill: { flex: 1, height: 'auto', minHeight: 22 },
-  dots: { width: 4, height: 18, justifyContent: 'space-between' },
-  dotsFill: { position: 'absolute', left: 12, top: 2, bottom: 2, width: 4, overflow: 'hidden', gap: 3 },
-  dot: { width: 3, height: 3, borderRadius: 1.5, marginLeft: 0.5 },
-  gapText: { fontFamily: fonts.medium, fontSize: 13 },
-  gapTextFill: { marginLeft: 14 },
-  now: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 30, paddingLeft: 4 },
-  pill: { backgroundColor: colors.accent, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3 },
-  pillText: { fontFamily: fonts.bold, fontSize: 12, color: '#fff', fontVariant: ['tabular-nums'] },
-  marker: { flexDirection: 'row', alignItems: 'center', gap: 8, height: 30, paddingLeft: 2 },
-  markerText: { fontFamily: fonts.bold, fontSize: 13, fontVariant: ['tabular-nums'] },
-  esum: {
-    flexDirection: 'row',
+  check: {
+    width: 21,
+    height: 21,
+    borderRadius: 10.5,
+    borderWidth: 1.6,
+    borderColor: colors.circle,
     alignItems: 'center',
-    gap: 10,
-    paddingVertical: 9,
-    paddingHorizontal: 12,
-    borderRadius: 14,
-    backgroundColor: 'rgba(255,255,255,0.8)',
+    justifyContent: 'center',
   },
+  checkCurrent: { borderColor: colors.onDarkAccent },
+  checkDone: { backgroundColor: colors.onDarkAccent, borderColor: colors.onDarkAccent },
+  track: { height: 4, borderRadius: 2, backgroundColor: colors.track, overflow: 'hidden' },
+  fill: { height: 4, borderRadius: 2, backgroundColor: colors.fill },
+  esum: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9, borderBottomWidth: 1, borderColor: '#302D37' },
   stack: { flexDirection: 'row' },
   stackItem: { borderWidth: 2, borderColor: '#fff', borderRadius: 14 },
-  esumText: { flex: 1, fontFamily: fonts.semibold, fontSize: 14, color: colors.ink },
-  esumMuted: { fontFamily: fonts.medium, color: colors.earlierMuted },
-  prow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    height: 40,
-    paddingLeft: 14,
-    paddingRight: 12,
-    borderRadius: 12,
-    backgroundColor: 'rgba(255,255,255,0.74)',
-  },
-  prowTime: { width: 78, fontFamily: fonts.semibold, fontSize: 12, color: colors.earlierMuted, fontVariant: ['tabular-nums'] },
-  prowTitle: { flex: 1, fontFamily: fonts.semibold, fontSize: 14, color: colors.ink },
-  prowDone: { color: colors.earlierMuted, textDecorationLine: 'line-through' },
+  esumText: { flex: 1, fontFamily: fonts.semibold, fontSize: 14, color: '#fff' },
+  esumMuted: { fontFamily: fonts.medium, color: colors.muted },
 });

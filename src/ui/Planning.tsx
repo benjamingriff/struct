@@ -8,10 +8,10 @@ import { locked } from '../domain/schedule.ts';
 import { formatClock, formatDuration } from '../domain/time.ts';
 import { buildDay } from '../domain/timeline.ts';
 import { colors, fonts } from './theme.ts';
-import { ChunkIconCircle, EarlierSummary } from './rows.tsx';
+import { ChunkIconCircle, DayMarker, EarlierSummary, Rail, timeline as t } from './rows.tsx';
 import { Editor, type EditorStart } from './Editor.tsx';
 import { useReorder } from './useReorder.ts';
-import { Lock, Moon, Sun, Plus } from './icons.tsx';
+import { Lock, Plus } from './icons.tsx';
 
 type Props = {
   header: ReactNode;
@@ -48,20 +48,20 @@ export function Planning({ header, day, now, chunks, emptyLabel, readOnly, save,
         }}
         scrollEventThrottle={16}
       >
-        {earlier.length ? <EarlierSummary blocks={earlier} open={open} onToggle={() => setOpen(!open)} dark /> : null}
+        {earlier.length ? <EarlierSummary blocks={earlier} open={open} onToggle={() => setOpen(!open)} /> : null}
         {open &&
           earlier.map((b) => (
-            <View style={s.row} key={'past-' + b.id}>
-              <Pressable style={[s.row, s.grow]} accessibilityRole="button" disabled={readOnly} onPress={() => edit(b)}>
-                <Text style={s.time}>{formatClock(b.start)}</Text>
+            <View style={t.row} key={'past-' + b.id}>
+              <Pressable style={[t.row, s.grow]} accessibilityRole="button" disabled={readOnly} onPress={() => edit(b)}>
+                <Text style={t.time}>{formatClock(b.start)}</Text>
                 <ChunkIconCircle block={b} />
-                <Text numberOfLines={1} style={[s.name, b.done && s.done]}>
+                <Text numberOfLines={1} style={[t.name, b.done && t.done]}>
                   {b.title}
                 </Text>
               </Pressable>
               {!locked(b) && !b.done ? (
                 <Pressable accessibilityRole="button" disabled={readOnly} onPress={() => setEditor({ kind: 'later', block: b })}>
-                  <Text style={s.action}>Later</Text>
+                  <Text style={t.action}>Later</Text>
                 </Pressable>
               ) : null}
             </View>
@@ -70,16 +70,15 @@ export function Planning({ header, day, now, chunks, emptyLabel, readOnly, save,
           <View style={s.empty}>
             <Text style={s.emptyTitle}>{emptyLabel}</Text>
             <Pressable accessibilityRole="button" disabled={readOnly} onPress={add}>
-              <Text style={s.action}>＋ Add first block</Text>
+              <Text style={t.action}>＋ Add first block</Text>
             </Pressable>
           </View>
         ) : (
           rows.map((r) => {
-            if (r.kind === 'label' || r.kind === 'spacer') return null;
             const at = r.kind === 'block' ? r.block.start : r.kind === 'gap' ? r.from : r.at;
             const block = r.kind === 'block' ? r.block : null;
             const active = block && (block.timing === 'clear' || block.start <= now);
-            const accent = active && { color: colors.onDarkAccent };
+            const accent = active && t.accent;
             const gap = r.kind === 'gap' ? r.to - at : r.kind === 'now' ? r.until - at : null;
             const moving = drag && drag.id === block?.id;
             const insert = drag && drag.delta !== 0 && (block ? drag.before === block.id : r.kind === 'bed' && drag.before === null);
@@ -98,7 +97,7 @@ export function Planning({ header, day, now, chunks, emptyLabel, readOnly, save,
               >
                 {insert ? <View style={s.insert} /> : null}
                 <Pressable
-                  style={[s.row, s.grow, block && block.timing !== 'clear' && s.task]}
+                  style={[t.row, s.grow, block && block.timing !== 'clear' && t.task]}
                   disabled={readOnly || (!block && !gap)}
                   accessibilityRole={block || gap ? 'button' : undefined}
                   accessibilityLabel={
@@ -110,45 +109,38 @@ export function Planning({ header, day, now, chunks, emptyLabel, readOnly, save,
                   }
                   onPress={() => (block ? edit(block) : setEditor({ kind: 'add', at }))}
                 >
-                  <Text style={[s.time, accent]}>{formatClock(at)}</Text>
-                  <View style={s.axis}>
-                    <View style={s.line} />
+                  <Text style={[t.time, accent]}>{formatClock(at)}</Text>
+                  <Rail>
                     {block && block.timing !== 'clear' ? (
                       <ChunkIconCircle block={block} />
-                    ) : r.kind === 'wake' ? (
-                      <View style={[s.marker, { backgroundColor: '#FDEBD3' }]}>
-                        <Sun />
-                      </View>
-                    ) : r.kind === 'bed' ? (
-                      <View style={[s.marker, { backgroundColor: '#E6E2F7' }]}>
-                        <Moon />
-                      </View>
+                    ) : r.kind === 'wake' || r.kind === 'bed' ? (
+                      <DayMarker kind={r.kind} />
                     ) : (
-                      <Text style={[s.small, accent]}>{block ? 'Ⅱ' : '○'}</Text>
+                      <Text style={[t.small, accent]}>{block ? 'Ⅱ' : '○'}</Text>
                     )}
-                  </View>
+                  </Rail>
                   {block ? (
                     <>
                       {block.timing === 'clear' ? (
-                        <Text style={[s.small, s.grow, accent]}>{formatDuration(block.end - at)} kept clear</Text>
+                        <Text style={[t.small, s.grow, accent]}>{formatDuration(block.end - at)} kept clear</Text>
                       ) : (
                         <>
-                          <Text style={[s.name, accent]} numberOfLines={1}>
+                          <Text style={[t.name, accent]} numberOfLines={1}>
                             {block.title}
                           </Text>
-                          <Text style={s.small}>{formatDuration(block.end - at)}</Text>
+                          <Text style={t.small}>{formatDuration(block.end - at)}</Text>
                         </>
                       )}
                       {locked(block) ? (
-                        <View style={s.handle}>
+                        <View style={t.handle}>
                           <Lock color={colors.onDarkAccent} />
                         </View>
                       ) : null}
                     </>
                   ) : gap ? (
                     <>
-                      <Text style={[s.small, s.grow]}>{formatDuration(gap)} free</Text>
-                      <View style={s.handle}>
+                      <Text style={[t.small, s.grow]}>{formatDuration(gap)} free</Text>
+                      <View style={t.handle}>
                         <Plus color="#AAA5B5" />
                       </View>
                     </>
@@ -170,7 +162,7 @@ export function Planning({ header, day, now, chunks, emptyLabel, readOnly, save,
                 ) : null}
                 {moving && drag.delta !== 0 ? (
                   <View pointerEvents="none" style={[s.ghost, { transform: [{ translateY: drag.delta }] }]}>
-                    <Text numberOfLines={1} style={s.action}>
+                    <Text numberOfLines={1} style={t.action}>
                       {drag.before ? 'Before ' + upcoming.find((b) => b.id === drag.before)?.title : 'At the end'}
                     </Text>
                   </View>
@@ -182,11 +174,11 @@ export function Planning({ header, day, now, chunks, emptyLabel, readOnly, save,
       </ScrollView>
       <View style={[s.footer, { paddingBottom: bottom + 6 }]}>
         <Pressable accessibilityRole="button" disabled={!undo || readOnly} onPress={undo}>
-          <Text style={[s.action, !undo && s.disabled]}>↶ Undo</Text>
+          <Text style={[t.action, !undo && s.disabled]}>↶ Undo</Text>
         </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="Add block" disabled={readOnly} onPress={add} style={s.row}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Add block" disabled={readOnly} onPress={add} style={t.row}>
           <Plus color={colors.onDarkAccent} />
-          <Text style={s.action}>Add block</Text>
+          <Text style={t.action}>Add block</Text>
         </Pressable>
       </View>
       {editor && !readOnly ? <Editor day={day} start={editor} now={now} chunks={chunks} save={save} close={() => setEditor(null)} /> : null}
@@ -196,18 +188,7 @@ export function Planning({ header, day, now, chunks, emptyLabel, readOnly, save,
 const s = StyleSheet.create({
   root: { backgroundColor: '#000', flex: 1 },
   list: { paddingHorizontal: 18, flexGrow: 1 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 44 },
-  task: { minHeight: 60 },
-  time: { width: 46, textAlign: 'right', fontFamily: fonts.semibold, fontSize: 13, color: '#C5C1CB', fontVariant: ['tabular-nums'] },
-  marker: { width: 28, height: 28, borderRadius: 14, justifyContent: 'center', alignItems: 'center' },
-  axis: { width: 28, alignSelf: 'stretch', justifyContent: 'center', alignItems: 'center' },
-  line: { position: 'absolute', width: 1, top: 0, bottom: 0, backgroundColor: '#484551' },
-  name: { flex: 1, color: '#FFF', fontSize: 16, fontFamily: fonts.semibold },
-  done: { textDecorationLine: 'line-through', color: '#AAA5B5' },
-  small: { color: '#AAA5B5', fontSize: 14, fontFamily: fonts.medium, backgroundColor: '#000' },
   grow: { flex: 1 },
-  handle: { width: 24, alignItems: 'center' },
-  action: { fontSize: 15, fontFamily: fonts.bold, color: colors.onDarkAccent, paddingVertical: 12 },
   disabled: { opacity: 0.38 },
   empty: { margin: 'auto', alignItems: 'center' },
   emptyTitle: { fontSize: 21, fontFamily: fonts.bold, color: '#fff' },

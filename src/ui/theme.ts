@@ -1,19 +1,17 @@
 import type { ChunkIcon } from '../domain/types.ts';
 
 export const colors = {
-  ink: '#141218',
-  ink2: '#2A2730',
-  muted: '#6B6773',
-  earlierMuted: '#504C58',
-  accent: '#5B3FC4',
-  accentSoft: '#EEE9FC',
-  accentLine: '#9C86EC',
-  chip: '#ECEAF1',
-  flat: '#F7F6FA',
-  // Text on the dark ends of the sky gradient.
-  onDark: '#F2EFFB',
-  onDarkMuted: '#C9C2EA',
+  /** Lilac for the active row, kept-clear time and actions. */
   onDarkAccent: '#D9CEFF',
+  /** Dark ink, for ticks drawn on lilac. */
+  ink: '#141218',
+  time: '#C5C1CB',
+  muted: '#AAA5B5',
+  chevron: '#6B6773',
+  rail: '#484551',
+  circle: '#A6A1B1',
+  track: '#343039',
+  fill: '#B69AFF',
 } as const;
 
 // Font family names are the keys passed to useFonts in App.tsx.
@@ -36,10 +34,3 @@ export const chunkTint: Record<ChunkIcon, { bg: string; fg: string }> = {
   star: { bg: '#EEE9FC', fg: '#5B3FC4' },
   pot: { bg: '#FDF6E1', fg: '#A67C12' },
 };
-
-export const cardShadow = {
-  shadowColor: '#141218',
-  shadowOpacity: 0.06,
-  shadowRadius: 10,
-  shadowOffset: { width: 0, height: 4 },
-} as const;
