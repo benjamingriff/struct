@@ -46,6 +46,25 @@ export function ChunkGlyph({ icon, color, size = 16 }: P & { icon: ChunkIcon }) 
           </G>
         </Svg>
       );
+    case 'camera':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 18 18">
+          <Path d="M2 5h3l2-2h4l2 2h3v10H2z" {...stroke} />
+          <Circle cx={9} cy={10} r={3} {...stroke} />
+        </Svg>
+      );
+    case 'video':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 18 18">
+          <Path d="M1 5h10v8H1zM11 8l5-3v8l-5-3" {...stroke} />
+        </Svg>
+      );
+    case 'star':
+      return (
+        <Svg width={size} height={size} viewBox="0 0 18 18">
+          <Path d="M9 1l2.4 5 5.6.8-4 4 .9 5.4L9 13.5l-4.9 2.7.9-5.4-4-4L6.6 6z" {...stroke} />
+        </Svg>
+      );
     case 'pot':
       return (
         <Svg width={size} height={size} viewBox="0 0 18 18">
@@ -101,3 +120,11 @@ export const Plus = ({ color }: P) => (
     <Path d="M8 2v12M2 8h12" fill="none" stroke={color} strokeWidth={2} strokeLinecap="round" />
   </Svg>
 );
+
+export function Lock({ color, open = false }: P & { open?: boolean }) {
+  return (
+    <Svg width={16} height={16} viewBox="0 0 16 16">
+      <Path d={'M3 7h10v7H3zM5 7V5a3 3 0 0 1 6 0' + (open ? '' : 'v2')} stroke={color} strokeWidth={1.4} fill="none" />
+    </Svg>
+  );
+}

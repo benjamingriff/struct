@@ -28,10 +28,10 @@ export function validSchedule({ wake, bed, blocks }: Schedule): boolean {
  * Move a missed block to the first gap that fits. Round now up to five minutes,
  * then use exact block ends. Return null for an invalid move or no room today.
  */
-export function moveLater<T extends Slot & { done: boolean }>(plan: Schedule<T>, id: string, now: Minutes): T[] | null {
+export function moveLater<T extends Slot & Pick<Block, 'done' | 'timing'>>(plan: Schedule<T>, id: string, now: Minutes): T[] | null {
   if (!Number.isInteger(now) || now < 0 || now >= DAY_END || !validSchedule(plan)) return null;
   const target = plan.blocks.find((b) => b.id === id);
-  if (!target || target.done || target.end > now) return null;
+  if (!target || target.done || locked(target) || target.end > now) return null;
   const length = target.end - target.start;
   const busy = plan.blocks.filter((b) => b.end > now).sort((a, b) => a.start - b.start);
   let at = Math.ceil(now / 5) * 5;
@@ -41,4 +41,8 @@ export function moveLater<T extends Slot & { done: boolean }>(plan: Schedule<T>,
   }
   if (at + length > plan.bed) return null;
   return plan.blocks.map((b) => (b.id === id ? { ...b, start: at, end: at + length } : b));
+}
+
+export function locked(block: Pick<Block, 'timing'>) {
+  return block.timing === 'fixed' || block.timing === 'clear';
 }

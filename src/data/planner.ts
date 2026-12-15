@@ -1,8 +1,8 @@
 import type { SQLiteStorage } from 'expo-sqlite/kv-store';
 import { chunk, chunkId, localDate, plan, preferences, type Chunk, type Plan, type Preferences } from '../domain/planner.ts';
 
-type Session = { userId: string; getToken: () => Promise<string | null> };
-type Cache = Pick<SQLiteStorage, 'getItem' | 'setItem'>;
+export type Session = { userId: string; getToken: () => Promise<string | null> };
+export type Cache = Pick<SQLiteStorage, 'getItem' | 'setItem'>;
 
 export class PlannerError extends Error {
   readonly status: number;

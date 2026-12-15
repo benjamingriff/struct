@@ -12,28 +12,24 @@ export function emptyDay(date: Date): DayPlan {
   return { date, wake: DEFAULT_WAKE, bed: DEFAULT_BED, blocks: [] };
 }
 
-/**
- * Whether a sample block counts as done at `now` before the user ticks it either way:
- * blocks that are over are done, except Admin, which is left undone so "not done" shows.
- */
-export function sampleDone(block: Block, now: Minutes): boolean {
-  return block.end <= now && block.id !== 'admin';
-}
-
-/** The launch-day demo. Simulated completion is applied only when displaying it. */
+// Seed once. Time passing never completes a block.
 export function sampleDay(date: Date): DayPlan {
   const blocks: Omit<Block, 'done'>[] = [
     { id: 'run', title: 'Morning run', start: h(7), end: h(7, 45), icon: 'run' },
     { id: 'deep', title: 'Deep work', start: h(8), end: h(10), icon: 'laptop' },
     { id: 'admin', title: 'Admin', start: h(10), end: h(10, 30), icon: 'mail' },
     { id: 'lunch', title: 'Lunch', start: h(12, 30), end: h(13, 15), icon: 'bowl' },
-    { id: 'walk', title: 'Walk Loic', start: h(17, 30), end: h(18), icon: 'paw' },
+    { id: 'inbox', title: 'Inbox', start: h(13, 15), end: h(13, 45), icon: 'mail' },
+    { id: 'photos', title: 'Edit photos', start: h(13, 45), end: h(14, 30), icon: 'camera' },
+    { id: 'clear', title: 'Keep clear', start: h(14, 30), end: h(14, 45), icon: 'star', timing: 'clear' },
+    { id: 'call', title: 'Studio call', start: h(14, 45), end: h(15, 15), icon: 'video', timing: 'fixed' },
+    { id: 'walk', title: 'Walk Milo', start: h(17, 30), end: h(18), icon: 'paw' },
     { id: 'dinner', title: 'Dinner prep', start: h(18, 15), end: h(18, 55), icon: 'pot' },
   ];
   return {
     date,
     wake: DEFAULT_WAKE,
     bed: DEFAULT_BED,
-    blocks: blocks.map((b) => ({ ...b, done: false })),
+    blocks: blocks.map((b) => ({ ...b, done: b.id === 'run' || b.id === 'deep' })),
   };
 }

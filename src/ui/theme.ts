@@ -31,6 +31,9 @@ export const chunkTint: Record<ChunkIcon, { bg: string; fg: string }> = {
   mail: { bg: '#FCE7F0', fg: '#B8497A' },
   bowl: { bg: '#E9E1FA', fg: '#6E4FC9' },
   paw: { bg: '#EAF4EC', fg: '#3F8A55' },
+  camera: { bg: '#FFEAD6', fg: '#AB550F' },
+  video: { bg: '#D4ECFF', fg: '#1465A3' },
+  star: { bg: '#EEE9FC', fg: '#5B3FC4' },
   pot: { bg: '#FDF6E1', fg: '#A67C12' },
 };
 

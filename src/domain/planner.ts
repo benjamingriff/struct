@@ -14,13 +14,16 @@ export const chunkId = z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/);
 export const chunk = z.strictObject({ id: chunkId, ...details, duration: z.int().positive().max(DAY_END) });
 export type Chunk = z.infer<typeof chunk>;
 
-const block = z.strictObject({
-  id: text,
-  ...details,
-  start: z.number(),
-  end: z.number(),
-  done: z.boolean(),
-}) satisfies z.ZodType<Block>;
+const block = z
+  .strictObject({
+    id: text,
+    ...details,
+    start: z.number(),
+    end: z.number(),
+    done: z.boolean(),
+    timing: z.enum(['flexible', 'fixed', 'clear']).optional(),
+  })
+  .refine((b) => b.timing !== 'clear' || !b.done, 'Protected time cannot be completed') satisfies z.ZodType<Block>;
 
 const bounds = { wake: z.number(), bed: z.number() };
 export const preferences = z.strictObject(bounds).refine((p) => validSchedule({ ...p, blocks: [] }), 'Invalid day bounds');

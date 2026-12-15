@@ -21,14 +21,15 @@ export function ChunkIconCircle({ block, size = 28 }: { block: Block; size?: num
   );
 }
 
-export function CheckButton({ done, onPress, label, size = 24 }: { done: boolean; onPress: () => void; label: string; size?: number }) {
+export function CheckButton({ done, onPress, label, size = 24 }: { done: boolean; onPress?: () => void; label: string; size?: number }) {
   return (
     <Pressable
       onPress={onPress}
+      disabled={!onPress}
       hitSlop={10}
       accessibilityRole="checkbox"
       accessibilityLabel={label}
-      accessibilityState={{ checked: done }}
+      aria-checked={done}
       style={[s.check, { width: size, height: size, borderRadius: size / 2 }, done && s.checkDone]}
     >
       {done ? <Tick color="#fff" /> : null}
@@ -36,7 +37,7 @@ export function CheckButton({ done, onPress, label, size = 24 }: { done: boolean
   );
 }
 
-type CardProps = { block: Block; current: boolean; progress: number; left: Minutes; onTick: () => void };
+type CardProps = { block: Block; current: boolean; progress: number; left: Minutes; onTick?: () => void };
 
 export function BlockCard({ block, current, progress, left, onTick }: CardProps) {
   const line = (
@@ -104,29 +105,37 @@ export function DayMarker({ kind, at, sky }: { kind: 'wake' | 'bed'; at: Minutes
 }
 
 /** Folded summary of everything that has already ended today. Tap to open the list. */
-export function EarlierSummary({ blocks, open, onToggle }: { blocks: Block[]; open: boolean; onToggle: () => void }) {
+export function EarlierSummary({ blocks, open, onToggle, dark }: { dark?: boolean; blocks: Block[]; open: boolean; onToggle: () => void }) {
   const done = blocks.filter((b) => b.done).length;
   const notDone = blocks.length - done;
   const summary = [done && `${done} done`, notDone && `${notDone} not done`].filter(Boolean).join(' · ');
   return (
-    <Pressable onPress={onToggle} style={s.esum} accessibilityRole="button" accessibilityState={{ expanded: open }}>
+    <Pressable
+      onPress={onToggle}
+      style={[
+        s.esum,
+        dark && { backgroundColor: '#000', paddingHorizontal: 0, borderBottomWidth: 1, borderColor: '#302D37', borderRadius: 0 },
+      ]}
+      accessibilityRole="button"
+      aria-expanded={open}
+    >
       <View style={s.stack}>
-        {blocks.slice(0, 4).map((b, i) => (
+        {blocks.slice(0, 3).map((b, i) => (
           <View key={b.id} style={[s.stackItem, i > 0 && { marginLeft: -7 }]}>
             <ChunkIconCircle block={b} size={24} />
           </View>
         ))}
       </View>
-      <Text style={s.esumText} numberOfLines={1}>
-        Earlier <Text style={s.esumMuted}>· {summary}</Text>
+      <Text style={[s.esumText, dark && { color: '#fff' }]} numberOfLines={1}>
+        Earlier <Text style={[s.esumMuted, dark && { color: '#AAA5B5' }]}>· {summary}</Text>
       </Text>
       <Chevron color={colors.muted} dir={open ? 'up' : 'down'} />
     </Pressable>
   );
 }
 
-/** One past block in the opened Earlier list. Not-done blocks can be moved to later today. */
-export function EarlierRow({ block, onTick, onLater }: { block: Block; onTick: () => void; onLater?: () => void }) {
+/** One past block in the opened Earlier list. */
+export function EarlierRow({ block, onTick }: { block: Block; onTick?: () => void }) {
   return (
     <View style={s.prow}>
       <Text style={s.prowTime}>
@@ -135,13 +144,7 @@ export function EarlierRow({ block, onTick, onLater }: { block: Block; onTick: (
       <Text style={[s.prowTitle, block.done && s.prowDone]} numberOfLines={1}>
         {block.title}
       </Text>
-      {onLater && !block.done ? (
-        <Pressable onPress={onLater} style={s.later} hitSlop={6}>
-          <Text style={s.laterText}>Later</Text>
-        </Pressable>
-      ) : (
-        <ChunkIconCircle block={block} size={24} />
-      )}
+      <ChunkIconCircle block={block} size={24} />
       <CheckButton done={block.done} onPress={onTick} label={block.title} size={22} />
     </View>
   );
@@ -211,6 +214,4 @@ const s = StyleSheet.create({
   prowTime: { width: 78, fontFamily: fonts.semibold, fontSize: 12, color: colors.earlierMuted, fontVariant: ['tabular-nums'] },
   prowTitle: { flex: 1, fontFamily: fonts.semibold, fontSize: 14, color: colors.ink },
   prowDone: { color: colors.earlierMuted, textDecorationLine: 'line-through' },
-  later: { backgroundColor: colors.ink, borderRadius: 12, height: 24, paddingHorizontal: 10, justifyContent: 'center' },
-  laterText: { fontFamily: fonts.bold, fontSize: 12, color: '#fff' },
 });

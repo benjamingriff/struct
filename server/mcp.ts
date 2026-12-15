@@ -4,6 +4,7 @@ import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 import { chunk, localDate, plan } from '../src/domain/planner.ts';
+import { locked } from '../src/domain/schedule.ts';
 import type { plannerService } from './service.ts';
 
 // Use the same fields for full and partial writes. The service validates the complete schedule.
@@ -27,7 +28,7 @@ async function result(run: () => Promise<Record<string, unknown> | null>): Promi
   } catch (cause) {
     if (cause instanceof z.ZodError) {
       return error(
-        'Invalid schedule. Use whole minutes, 0 <= wake < bed <= 1440. Give blocks unique IDs and positive lengths within wake and bed, with no overlaps.',
+        'Invalid schedule. Use whole minutes, 0 <= wake < bed <= 1440. Give blocks unique IDs and positive lengths within wake and bed, with no overlaps. Keep fixed starts and clear intervals.',
       );
     }
     return error('Planner unavailable. Check the saved state before retrying.');
@@ -40,9 +41,26 @@ export async function plannerMcp(request: Request, planner: ReturnType<typeof pl
     { name: 'struct', version: '1.0.0' },
     {
       instructions:
-        'Use the person’s local YYYY-MM-DD date and whole minutes from local midnight. Read get_day before writing. Keep existing block IDs and completion unless asked to change them.',
+        'Use the person’s local YYYY-MM-DD date and whole minutes from local midnight. Read get_day before writing. Preserve IDs, done flags and timing. Fixed starts and clear intervals stay put. Only unlock with timing flexible when requested.',
     },
   );
+
+  // Keep locks on retained IDs when older agents omit timing. Full replacements can still remove blocks.
+  async function write(input: z.infer<typeof patch>) {
+    const current = await planner.day(input.date);
+    if (current.revision !== input.revision) return null;
+    const previous = new Map(current.blocks.map((b) => [b.id, b]));
+    const blocks =
+      input.blocks?.map((b) => {
+        const old = previous.get(b.id);
+        if (!old || !locked(old) || b.timing === 'flexible') return b;
+        if (old.start !== b.start || (old.timing === 'clear' && old.end !== b.end)) {
+          throw new z.ZodError([{ code: 'custom', path: ['blocks'], message: 'Protected time changed' }]);
+        }
+        return { ...b, timing: b.timing ?? old.timing };
+      }) ?? current.blocks;
+    return planner.saveDay({ ...current, ...input, blocks });
+  }
 
   server.registerTool(
     'get_day',
@@ -60,7 +78,7 @@ export async function plannerMcp(request: Request, planner: ReturnType<typeof pl
       description: 'Atomically replace a whole local day using the revision from get_day. Include every block with an explicit done flag.',
       inputSchema: day,
     },
-    (input) => result(() => planner.saveDay(input)),
+    (input) => result(() => write(input)),
   );
 
   server.registerTool(
@@ -70,12 +88,7 @@ export async function plannerMcp(request: Request, planner: ReturnType<typeof pl
         'Change wake, bed or blocks at the revision from get_day. Omitted fields stay unchanged. Supplying blocks replaces the entire list.',
       inputSchema: patch,
     },
-    (input) =>
-      result(async () => {
-        const current = await planner.day(input.date);
-        if (current.revision !== input.revision) return null;
-        return planner.saveDay({ ...current, ...input });
-      }),
+    (input) => result(() => write(input)),
   );
 
   server.registerTool(

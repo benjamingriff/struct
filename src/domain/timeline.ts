@@ -28,9 +28,9 @@ const byStart = (a: Block, b: Block) => a.start - b.start;
  * time labels above and below each block, with free-time gaps between them. The last
  * gap before bedtime is marked `fill` so the UI can stretch it to the bottom of the screen.
  */
-export function buildDay(plan: DayPlan, now: Minutes): DayView {
+export function buildDay(plan: Omit<DayPlan, 'date'>, now: Minutes): DayView {
   const { wake, bed } = plan;
-  const earlier = plan.blocks.filter((b) => b.end <= now).sort(byStart);
+  const earlier = plan.blocks.filter((b) => b.end <= now && b.timing !== 'clear').sort(byStart);
   const upcoming = plan.blocks.filter((b) => b.end > now).sort(byStart);
   const rows: Row[] = [];
   let i = 0;
