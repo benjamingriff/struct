@@ -1,6 +1,6 @@
 # struct
 
-A daily time-blocking planner for iPhone. The prototype shows the Day view from `designs/prototype-day.html` with a sample plan.
+A daily time-blocking planner for iPhone. Day follows the plan. Tap Plan to unlock the ordered Planning list and Done to return.
 
 Built with Expo (React Native, TypeScript). No Mac is needed to develop, test on a phone, or release.
 
@@ -15,13 +15,12 @@ Built with Expo (React Native, TypeScript). No Mac is needed to develop, test on
    If your phone and computer are not on the same network, use `npx expo start --tunnel`.
 3. Scan the QR code with the iPhone Camera app. It opens in Expo Go and reloads when code changes.
 
-What to try:
-- Tick tasks off with the circles.
-- Tap **Earlier** to open the list of past tasks. Undone ones have **Later**, which moves them to the next free slot that fits.
-- **Long-press today's date** and adjust the time to preview the day. Ticks and Later moves made at a preview time disappear when you tap Live, close the preview or change dates.
-- The arrows step between days. Tap the date to follow today again. At midnight the live view opens an empty day. The sample plan stays on the date you launched the app.
+The standalone app stores two local profiles in SQLite. Tap the initials to switch. Ada starts with a sample on the first launch date. Rory starts empty.
 
-The sample day is in memory, so ticks reset when the app reloads.
+- Tick a task in Day, including tasks under Earlier. Time passing never completes it.
+- In Planning, open Earlier and choose Later on an unfinished flexible task. Review the next available time before applying. Undo restores the schedule and keeps your ticks.
+- Long-press today's date for a time preview. Preview ticks never save. Tap Live or change dates to leave.
+- Navigate from today forward. Tap the date to return to today and reload. Nothing rolls into tomorrow automatically.
 
 ## Checks
 
@@ -53,14 +52,14 @@ curl -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8787/days/2026-12-01
 | GET /chunks, PUT /chunks | List chunks or upsert one `{ id, title, icon, duration }`. Duration is in minutes. |
 | DELETE /chunks/:id | Removes a template and returns 204. |
 
-Types and strict schemas live in `src/domain/planner.ts`. A Plan contains `{ date, revision, wake, bed, blocks }`. Each block is `{ id, title, icon, start, end, done }`. Assign a new block ID when scheduling a chunk. Send explicit completion only. Invalid requests return 400. On 409 reload the day and reconcile edits before saving again. Never automatically retry against a newer revision.
+Types and strict schemas live in `src/domain/planner.ts`. A Plan contains `{ date, revision, wake, bed, blocks }`. Each block is `{ id, title, icon, start, end, done, timing? }`. Omitted timing means `flexible`. A `fixed` start stays put. A `clear` interval is protected and must have `done: false`. MCP preserves locks on existing IDs when timing is omitted. A full block list still removes omitted IDs, including locked blocks. Explicitly set `flexible` to unlock before moving a locked block. Assign a new block ID when scheduling a chunk. Send explicit completion only. Invalid requests return 400. On 409 reload the day and reconcile edits before saving again. Never automatically retry against a newer revision.
 
 - **Mobile** creates `mobilePlanner(baseUrl, { userId, getToken })` from `src/data/planner.ts` for the active Clerk session. Pass the base URL without a trailing slash. Use `day(date)` and `saveDay(plan)` online. Read `cachedDay(date)` explicitly offline. It returns the last cached snapshot or null. Cache keys include server, account and date. Drop the adapter and displayed state on account change. Writes require a connection. HTTP failures throw `PlannerError` with a status code.
 - **Auth** in `server/api.ts` verifies Clerk session tokens locally with the issuer and public key. Missing or invalid sessions return 401. The optional `X-Planner-Account` header protects against session changes (403 on mismatch). Only the verified user ID determines ownership.
 
 For a clean offline test after restarting the disposable server, pass a fresh test cache as the third argument to `mobilePlanner`. The default SQLite cache keeps the highest revision for each day, which can outlive a reset of the local fixtures.
 
-The demo screen remains independent of the adapter. Run `npm run verify` and `npm run test:db` to check the app, auth, service, HTTP round trips and conflict handling.
+Pass a signed-in `connection` prop with `{ baseUrl, userId, getToken }` to App to use the mobile adapter instead of local profiles. The host provides the session and a stable callback that always returns the current token. No sign-in or credentials ship with the app. Cached days are read-only when offline. A failed or conflicting save requires reloading before editing again. Run `npm run verify` and `npm run test:db` to check the app, auth, service, HTTP round trips and conflict handling.
 
 ## Local planner MCP
 

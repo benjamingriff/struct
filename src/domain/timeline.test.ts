@@ -36,7 +36,15 @@ test('mid-lunch: past folds away, lunch is current, evening gap fills', () => {
     `label ${at(12, 30)}*`,
     'block lunch*',
     `label ${at(13, 15)}`,
-    'gap 255',
+    'block inbox',
+    'label 825',
+    'block photos',
+    'label 870',
+    'block clear',
+    'label 885',
+    'block call',
+    'label 915',
+    'gap 135',
     `label ${at(17, 30)}`,
     'block walk',
     `label ${at(18)}`,
@@ -65,9 +73,9 @@ test('before wake-up: wake marker first, back-to-back blocks share one label', (
 });
 
 test('in free time: a now row replaces the gap, ending at the next block', () => {
-  const now = at(14, 0);
+  const now = at(16, 0);
   const view = buildDay(sampleDay(date), now);
-  assert.deepEqual(shape(view.rows).slice(0, 2), [`now ${at(14)}>${at(17, 30)}`, `label ${at(17, 30)}`]);
+  assert.deepEqual(shape(view.rows).slice(0, 2), [`now ${at(16)}>${at(17, 30)}`, `label ${at(17, 30)}`]);
 });
 
 test('after the last block: now row then a spacer to push bedtime down', () => {

@@ -1,7 +1,7 @@
 import type { Minutes } from './time.ts';
 
 /** Icon keys the UI knows how to draw. */
-export const chunkIcons = ['run', 'laptop', 'mail', 'bowl', 'paw', 'pot'] as const;
+export const chunkIcons = ['run', 'laptop', 'mail', 'bowl', 'paw', 'pot', 'camera', 'video', 'star'] as const;
 export type ChunkIcon = (typeof chunkIcons)[number];
 
 /** A chunk placed on a day: a titled block with a start and end time. */
@@ -12,6 +12,8 @@ export type Block = {
   end: Minutes;
   icon: ChunkIcon;
   done: boolean;
+  /** Missing on legacy blocks. Clear time is reserved, never a task. */
+  timing?: 'flexible' | 'fixed' | 'clear';
 };
 
 /** One day's plan. Wake and bed bound the day; blocks sit between them. */

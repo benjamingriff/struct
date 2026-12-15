@@ -50,7 +50,7 @@ test('adjacent blocks are valid in either order, including midnight boundaries',
 
 test('Later preserves duration, rounds now only, and allows an exact fit at bedtime', () => {
   const plan = sampleDay(date);
-  const [missed, busy] = plan.blocks;
+  const [, busy, missed] = plan.blocks;
   plan.blocks = [
     { ...missed, start: 400, end: 420 },
     { ...busy, start: 500, end: 527 },

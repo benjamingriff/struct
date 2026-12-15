@@ -1,57 +1,39 @@
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { laterToday, navigateDay, previewTime, refreshDay, shownDay, startDay, toggleBlock } from './day.ts';
+import { dateKey, navigateDay, nudge, refreshDay, startDay, tick } from './day.ts';
+import { sampleDay } from './sample.ts';
+import { moveLater } from './schedule.ts';
+import { buildDay } from './timeline.ts';
 
 const lunch = new Date(2026, 11, 1, 12, 50);
-const block = (state: ReturnType<typeof startDay>, id: string) => shownDay(state).plan.blocks.find((b) => b.id === id);
-
-test('preview ticks and Later survive nudges but never change the live plan', () => {
-  const live = toggleBlock(startDay(lunch), 'lunch');
-  const preview = toggleBlock(previewTime(live, 15), 'lunch');
-  const moved = laterToday(preview, 'admin');
-  assert.ok(moved);
-  const nudged = previewTime(moved, 15);
-  assert.equal(block(nudged, 'admin')?.start, 795);
-  assert.equal(block(nudged, 'lunch')?.done, false);
-  assert.deepEqual(previewTime(nudged, null), live);
-  assert.deepEqual(navigateDay(navigateDay(nudged, 1), -1), live);
-  assert.equal(block(live, 'admin')?.start, 600);
-  assert.equal(block(live, 'lunch')?.done, true);
+test('preview ticks stay on the fork across nudges, with no time-based completion', () => {
+  const live = sampleDay(lunch);
+  const preview = nudge({ minute: 770, blocks: tick(live.blocks, 'lunch') }, 120);
+  assert.equal(preview.blocks.find((b) => b.id === 'lunch')?.done, true);
+  assert.equal(live.blocks.find((b) => b.id === 'lunch')?.done, false);
+  assert.equal(buildDay(live, 1300).earlier.filter((b) => b.done).length, 2);
 });
 
-test('demo completion follows the clock unless explicitly overridden, including an untick', () => {
-  const state = startDay(lunch);
-  assert.equal(block(state, 'run')?.done, true);
-  assert.equal(block(previewTime(state, -360), 'run')?.done, false);
-  const edited = laterToday(toggleBlock(state, 'run'), 'run');
-  assert.ok(edited);
-  const evening = refreshDay(edited, new Date(2026, 11, 1, 20));
-  assert.equal(block(evening, 'run')?.done, false);
-  assert.equal(block(evening, 'lunch')?.done, true);
-  assert.equal(
-    evening.demo.plan.blocks.some((b) => b.done),
-    false,
-  );
+test('Later skips locked time and cannot move a fixed task or reserve', () => {
+  const day = sampleDay(lunch);
+  assert.equal(moveLater(day, 'admin', 770)?.find((b) => b.id === 'admin')?.start, 915);
+  for (const id of ['call', 'clear']) assert.equal(moveLater(day, id, 960), null);
+  assert.deepEqual(tick(day.blocks, 'clear'), day.blocks);
+  assert.equal(tick(day.blocks, 'call').find((b) => b.id === 'call')?.timing, 'fixed');
+  assert.ok(!buildDay(day, 960).earlier.some((b) => b.id === 'clear'));
 });
 
-test('midnight switches live to an empty day even when the minute is unchanged on resume', () => {
-  const state = previewTime(startDay(lunch), 60);
-  const next = refreshDay(state, new Date(2026, 11, 2, 12, 50));
-  assert.equal(next.preview, null);
-  assert.equal(shownDay(next).now, 770);
-  assert.equal(shownDay(next).plan.date.getDate(), 2);
-  assert.deepEqual(shownDay(next).plan.blocks, []);
-  assert.equal(laterToday(next, 'admin'), null);
-});
-
-test('a selected date stays put as the clock catches up and passes it', () => {
-  const next = navigateDay(startDay(new Date(2026, 11, 31, 23, 59)), 1);
-  assert.equal(shownDay(next).now, -1);
+test('navigation follows local calendar boundaries and drops past selections on resume', () => {
+  const live = startDay(new Date(2026, 11, 31, 23, 59));
+  assert.equal(navigateDay(live, -1).selected, null);
+  const next = navigateDay(live, 1);
+  assert.equal(dateKey(next.selected!), '2027-01-01');
+  assert.equal(navigateDay(next, 0).selected, null);
   const midnight = refreshDay(next, new Date(2027, 0, 1));
-  assert.equal(shownDay(midnight).now, 0);
-  const resumed = refreshDay(midnight, new Date(2027, 0, 2, 1));
-  assert.equal(shownDay(resumed).now, 1440);
-  assert.equal(shownDay(resumed).plan.date.getDate(), 1);
-  assert.equal(shownDay(navigateDay(resumed, 0)).now, 60);
+  assert.equal(midnight.selected, null);
+  assert.equal(midnight.minute, 0);
+  const resumed = refreshDay(next, new Date(2027, 0, 2, 23, 59));
+  assert.equal(dateKey(resumed.today), '2027-01-02');
+  assert.equal(resumed.selected, null);
 });

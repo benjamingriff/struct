@@ -99,5 +99,12 @@ test('an MCP agent plans tomorrow, respects mobile edits and stays within its ac
   await rejects('set_day', first, /revision_conflict.*get_day/);
   assert.deepEqual(await call(agent, 'get_day', { date }), edited);
   assert.deepEqual(await call(agent, 'update_day', { date, revision: edited.revision, wake: 480 }), { ...edited, wake: 480, revision: 3 });
+  const reserved = { ...meal, id: 'break', start: 780, end: 795, timing: 'clear' };
+  const fixed = { ...walk, timing: 'fixed' };
+  const protectedDay = plan.parse(await call(agent, 'set_day', { ...edited, revision: 3, blocks: [fixed, reserved] }));
+  await rejects('update_day', { date, revision: 4, blocks: [{ ...walk, start: 751 }, reserved] }, /fixed/);
+  await rejects('set_day', { ...protectedDay, blocks: [fixed, { ...reserved, done: true }] }, /completed/);
+  await call(agent, 'update_day', { date, revision: 4, blocks: [{ ...walk, done: true }, reserved] });
+  assert.deepEqual((await phone.day(date)).blocks, [{ ...fixed, done: true }, reserved]);
   assert.deepEqual(await call(sam, 'get_day', { date }), empty);
 });
