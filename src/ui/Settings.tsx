@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
@@ -35,14 +35,23 @@ type Props = {
   changed: () => void;
 };
 
+// Set while a save, delete or copy runs, so the panel can't be dismissed and reopened onto stale values.
+const Hold = createContext<(held: boolean) => void>(() => {});
+
 /** The dimmed bottom panel settings sit in. Kept outside the per-account content so signing in never re-presents it. */
 export function SettingsPanel({ close, children }: { close: () => void; children: ReactNode }) {
   const insets = useSafeAreaInsets();
+  const [held, setHeld] = useState(false);
+  const dismiss = () => {
+    if (!held) close();
+  };
   return (
-    <Modal transparent onRequestClose={close}>
+    <Modal transparent onRequestClose={dismiss}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={s.veil}>
-        <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={close} />
-        <View style={[s.panel, { paddingBottom: Math.max(12, insets.bottom) }]}>{children}</View>
+        <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={dismiss} />
+        <View style={[s.panel, { paddingBottom: Math.max(12, insets.bottom) }]}>
+          <Hold.Provider value={setHeld}>{children}</Hold.Provider>
+        </View>
       </KeyboardAvoidingView>
     </Modal>
   );
@@ -563,7 +572,7 @@ function ChunkScreen({
   );
 }
 
-/** False once the screen unmounts, for example when settings close mid-save, so a late result never navigates. */
+/** False once the screen unmounts, for example after an account change, so a late result never navigates. */
 function useLive() {
   const live = useRef(true);
   useEffect(() => {
@@ -584,11 +593,17 @@ function TitleBar({
 }: {
   back: () => void;
   backLabel?: string;
-  /** Holds the screen while its save runs, so a late result never lands on another screen. */
+  /** Holds the screen and the panel while its save runs, so a late result never lands on another screen. */
   busy?: boolean;
   title: string;
   action?: ReactNode;
 }) {
+  const hold = useContext(Hold);
+  useEffect(() => {
+    if (!busy) return;
+    hold(true);
+    return () => hold(false);
+  }, [busy, hold]);
   return (
     <View style={s.titlebar}>
       <View style={s.side}>
