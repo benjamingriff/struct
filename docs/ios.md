@@ -52,7 +52,7 @@ From an up-to-date `main` with `npm run verify` passing, build against staging:
 npx eas-cli@latest build --platform ios --profile testflight --auto-submit
 ```
 
-`--auto-submit` picks the submit profile with the same name as the build profile, so this uploads with `submit.testflight`. Use `--profile production` instead for a build against the production API. Both profiles share the bundle ID, signing and the remote build number, so both upload to the same TestFlight app with increasing build numbers.
+`--auto-submit` picks the submit profile with the same name as the build profile, so this uploads with `submit.testflight`. Use `--profile production` instead to build with the EAS `production` environment's values. Both profiles share the bundle ID, signing and the remote build number, so both upload to the same TestFlight app with increasing build numbers.
 
 This uses one of the free plan's monthly iOS builds. Expect the queue, about 20 minutes of building, then Apple's processing. If the build finishes but the upload fails, submit that build again by its ID (shown in the build log and on expo.dev) rather than rebuilding:
 
@@ -68,7 +68,7 @@ Sign-in reads `EXPO_PUBLIC_API_URL` and `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY` at b
 
 ```sh
 npx eas-cli@latest env:set --name EXPO_PUBLIC_API_URL --value https://<staging api> --environment preview --visibility plaintext
-npx eas-cli@latest env:set --name EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY --value pk_... --environment preview --visibility plaintext
+npx eas-cli@latest env:set --name EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY --value pk_test_... --environment preview --visibility plaintext
 ```
 
 Leave them unset and the app keeps its plan on the device, and settings show sign-in as unavailable.
