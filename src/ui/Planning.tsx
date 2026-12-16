@@ -22,8 +22,11 @@ type Props = {
   readOnly: boolean;
   save: (blocks: Block[]) => void;
   undo?: () => void;
+  /** Wraps the timeline in the day swipe handlers. The editor stays outside: on iOS a modal's touches still
+   * reach its React parents. */
+  swipeable: (timeline: ReactNode) => ReactNode;
 };
-export function Planning({ header, day, now, chunks, emptyLabel, readOnly, save, undo }: Props) {
+export function Planning({ header, day, now, chunks, emptyLabel, readOnly, save, undo, swipeable }: Props) {
   const [open, setOpen] = useState(false);
   const [editor, setEditor] = useState<EditorStart | null>(null);
   const { bottom } = useSafeAreaInsets();
@@ -32,7 +35,7 @@ export function Planning({ header, day, now, chunks, emptyLabel, readOnly, save,
   const { scroll, drag, centers, offsetRef, heightRef, grip } = useReorder(upcoming, setEditor);
   const add = () => setEditor({ kind: 'add' });
   const edit = (block: Block) => setEditor({ kind: 'edit', block });
-  return (
+  const timeline = (
     <View style={s.root}>
       <StatusBar style="light" />
       {header}
@@ -181,8 +184,13 @@ export function Planning({ header, day, now, chunks, emptyLabel, readOnly, save,
           <Text style={t.action}>Add block</Text>
         </Pressable>
       </View>
-      {editor && !readOnly ? <Editor day={day} start={editor} now={now} chunks={chunks} save={save} close={() => setEditor(null)} /> : null}
     </View>
+  );
+  return (
+    <>
+      {swipeable(timeline)}
+      {editor && !readOnly ? <Editor day={day} start={editor} now={now} chunks={chunks} save={save} close={() => setEditor(null)} /> : null}
+    </>
   );
 }
 const s = StyleSheet.create({

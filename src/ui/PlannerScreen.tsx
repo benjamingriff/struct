@@ -170,7 +170,7 @@ function SelectedDay({ planner, date, now, tomorrow, planning, toggle, navigate,
   if (!day) return swipeable(<View style={s.empty}>{header('#FFFFFF')}</View>);
   const emptyLabel = tomorrow ? 'Tomorrow is clear' : 'Nothing planned';
   if (planning)
-    return swipeable(
+    return (
       <Planning
         chunks={planner.chunks}
         header={header('#FFFFFF')}
@@ -180,7 +180,8 @@ function SelectedDay({ planner, date, now, tomorrow, planning, toggle, navigate,
         readOnly={readOnly}
         save={save}
         undo={history.length ? () => save(history[history.length - 1], 'undo') : undefined}
-      />,
+        swipeable={swipeable}
+      />
     );
   return swipeable(
     <DayScreen
@@ -203,7 +204,8 @@ function SelectedDay({ planner, date, now, tomorrow, planning, toggle, navigate,
 /**
  * Touch handlers for a day's screen: swipe left for the next day, right for the previous. Takes over only a
  * clear sideways move, so taps, vertical scrolls and the reorder grip (which won't give up its touch) keep
- * working, and a vertical scroll that starts mid-swipe cancels it. Sheets are modals, outside these handlers.
+ * working; a release that drifted vertically stays put. Keep modals outside the view these are spread on:
+ * on iOS a modal's touches reach every React parent's handlers.
  */
 function useDaySwipe(navigate: (step: -1 | 1) => void, enabled: boolean) {
   // Handlers are made once so a re-render mid-swipe keeps its gesture; they read the latest props here.
@@ -216,7 +218,6 @@ function useDaySwipe(navigate: (step: -1 | 1) => void, enabled: boolean) {
   const [responder] = useState(() =>
     PanResponder.create({
       onMoveShouldSetPanResponderCapture: (_, g) => latest.current.enabled && claimsSwipe(g.dx, g.dy),
-      onPanResponderTerminationRequest: () => true,
       onPanResponderRelease: (_, g) => {
         const step = swipeStep(g.dx, g.dy, g.vx);
         if (step && latest.current.enabled) latest.current.navigate(step);

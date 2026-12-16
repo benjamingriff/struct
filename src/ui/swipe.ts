@@ -1,5 +1,6 @@
 // Sideways swipes between days. Pure so the thresholds can be tested without React Native.
-// Distances are points from where the touch started; velocity is points per millisecond.
+// Distances are in points, velocity in points per millisecond. A claim measures from where the touch started;
+// a release from where the swipe was claimed, as PanResponder resets its distances then.
 
 /** A move this far sideways, and mostly sideways, takes the touch from taps and vertical scrolling. */
 const CLAIM = 12;
