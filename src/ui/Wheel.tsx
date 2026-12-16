@@ -74,12 +74,12 @@ function Column({
       aria-valuetext={format(shown)}
       accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
       onAccessibilityAction={(e) => step(e.nativeEvent.actionName === 'increment' ? 1 : -1)}
-      // Expo Web: arrow keys step a focused column.
+      // Expo Web: arrow keys step a focused column, up for more as on any slider.
       onKeyDown={(e: { key?: string; nativeEvent: { key?: string }; preventDefault?: () => void }) => {
         const key = e.nativeEvent.key ?? e.key;
         if (key !== 'ArrowUp' && key !== 'ArrowDown') return;
         e.preventDefault?.();
-        step(key === 'ArrowUp' ? -1 : 1);
+        step(key === 'ArrowUp' ? 1 : -1);
       }}
       style={s.column}
     >
