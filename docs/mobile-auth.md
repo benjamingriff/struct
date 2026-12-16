@@ -47,7 +47,7 @@ PlannerScreen and the settings content are keyed by server and user, so any chan
 | Account | Connect account shows |
 | --- | --- |
 | `unavailable` | Unavailable. Continue with Apple is off, with the reason: no sign-in in this build, or a host connection. |
-| `loading` | Settings can't open until Clerk has started. |
+| `loading` | Day shows Starting your account… and settings can't open until Clerk has started. |
 | `signedOut` | Optional. Continue with Apple calls `connect()`. Errors show under the button. |
 | `signedIn` | Connected, with the email when Clerk has one. Copy from this iPhone, Connect an agent and Sign out. |
 

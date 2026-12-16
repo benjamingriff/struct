@@ -77,6 +77,8 @@ export function Settings({ screen, go, account, injected, planner, personal, rem
     setLibrary(undefined);
     setAttempt((n) => n + 1);
   };
+  // After a chunk change. A failed refresh shows as a load failure, never as a failed save.
+  const refreshLibrary = () => void planner.chunks().then(setLibrary, () => setLibrary(null));
   const signedIn = account.status === 'signedIn' ? account : null;
 
   if ((screen === 'wake' || screen === 'bed') && prefs)
@@ -99,11 +101,11 @@ export function Settings({ screen, go, account, injected, planner, personal, rem
         back={() => go('chunks')}
         save={async (value) => {
           await planner.saveChunk(value);
-          setLibrary(await planner.chunks());
+          refreshLibrary();
         }}
         remove={async () => {
           await planner.deleteChunk(editing.chunk.id);
-          setLibrary(await planner.chunks());
+          refreshLibrary();
         }}
       />
     );
@@ -197,14 +199,13 @@ const pending = (value: null | undefined) => (value === undefined ? '…' : unde
 function accountRow(account: Account, injected: boolean) {
   if (account.status === 'signedIn') return { label: 'Your account', value: 'Connected' };
   if (account.status === 'signedOut') return { label: 'Connect account', value: 'Optional' };
-  return { label: 'Connect account', value: account.status === 'loading' && !injected ? 'Starting' : 'Unavailable' };
+  return { label: 'Connect account', value: 'Unavailable' };
 }
 
 // Why Continue with Apple is off, in the person's terms.
 function unavailableReason(account: Account, injected: boolean) {
   if (injected) return 'This app is using a planner connection from its host, so sign-in is off here.';
   if (account.status === 'unavailable') return 'Sign-in is not set up in this build, so your planner stays on this iPhone.';
-  if (account.status === 'loading') return 'Your account is still starting. Try again in a moment.';
   return null;
 }
 

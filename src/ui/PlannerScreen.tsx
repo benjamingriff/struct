@@ -151,7 +151,14 @@ function SelectedDay({ planner, date, now, tomorrow, planning, toggle, navigate,
       ) : null}
     </View>
   );
-  if (!planner || !day) return <View style={s.empty}>{header('#FFFFFF')}</View>;
+  if (!planner)
+    return (
+      <View style={s.empty}>
+        {header('#FFFFFF')}
+        <Text style={[s.notice, { color: colors.muted }]}>Starting your account…</Text>
+      </View>
+    );
+  if (!day) return <View style={s.empty}>{header('#FFFFFF')}</View>;
   const emptyLabel = tomorrow ? 'Tomorrow is clear' : 'Nothing planned';
   if (planning)
     return (

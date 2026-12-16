@@ -29,13 +29,17 @@ function AccountPlanner({ injected }: { injected?: Connection }) {
 /**
  * The app for one account state: the injected connection, else the signed-in account, else this device's
  * personal planner. While Clerk is starting nothing is shown, so a signed-in person never sees or edits
- * local plans by mistake. Exported so a harness can supply the account.
+ * local plans by mistake. Exported so a host or test can supply the account state.
  */
 export function Planner({ account, injected }: { account: Account; injected?: Connection }) {
   const connection = plannerConnection(account, injected);
   const [personal] = useState(() => personalPlanner(Storage));
-  // `connection` is one stable object per account, so each account gets one adapter.
-  const remote = useMemo(() => connection && mobilePlanner(connection.baseUrl, connection), [connection]);
+  // One adapter per server and user, even if a host passes a new connection object on each render.
+  const remote = useMemo(
+    () => connection && mobilePlanner(connection.baseUrl, connection),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [connection?.baseUrl, connection?.userId],
+  );
   const starting = !injected && account.status === 'loading';
   const planner = starting ? null : (remote ?? personal);
   const [screen, setScreen] = useState<SettingsScreen | null>(null);
