@@ -8,6 +8,10 @@
       "environment": "production",
       "autoIncrement": true,
       "node": "24.22.0"
+    },
+    "testflight": {
+      "extends": "production",
+      "environment": "preview"
     }
   },
   "submit": {
@@ -15,6 +19,9 @@
       "ios": {
         "ascAppId": "6848196432"
       }
+    },
+    "testflight": {
+      "extends": "production"
     }
   }
 }
