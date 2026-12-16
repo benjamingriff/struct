@@ -1,0 +1,11 @@
+# Personal planner storage
+
+`personalPlanner(storage)` in `src/data/days.ts` is the single on-device planner. Pass `Storage` from `expo-sqlite/kv-store`, or any `{ getItem, setItem }` with the same updater semantics in tests. It has the same `day`, `saveDay`, `cachedDay`, `chunks`, `preferences`, `savePreferences`, `saveChunk` and `deleteChunk` methods as `mobilePlanner`, so the UI can switch between them. It is not wired into the app yet.
+
+- **Days** start empty at revision 0 with the current wake and bed preferences. Saving follows the API: send the revision you read, get the next one back, or a `PlannerError` with status 409 if the stored day moved on. A saved day keeps its own wake and bed when preferences change later.
+- **Preferences** default to 06:30 and 22:30 until saved.
+- **Chunks** start as a small starter library until the first edit. After that the stored list is the library, including an empty one. Like the API, the list is ordered by ID and deleting a missing ID does nothing.
+- **`cachedDay`** always returns null. The store is the source of truth.
+- **`saved()`** returns only what the person saved: `{ preferences, chunks, days }`. `preferences` and `chunks` are null while still on the defaults. `days` lists every saved day by date. Use it to offer an opt-in transfer when connecting an account. Each day carries its local revision, so an importer should save it to the server as a new day (revision 0) and handle a 409 when the account already has that date.
+
+Keys are JSON arrays starting with `"personal"`: `["personal","day",date]`, `["personal","days"]` (the sorted index of saved dates), `["personal","preferences"]` and `["personal","chunks"]`. The Ada and Rory demo profiles use `["local",person,date]` and are never read or written. Corrupt stored values throw instead of being replaced.
