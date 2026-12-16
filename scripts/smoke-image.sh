@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build the API image and run it against a disposable Postgres on a private Docker network:
-# migrations twice, health, auth, a save, MCP OAuth discovery and a tool call, then a graceful
+# migrations twice, health, auth, a save, an import, MCP OAuth discovery and a tool call, then a graceful
 # stop and restart that keeps the save.
 # Uses a throwaway signing key from server/fixtures.ts, never Clerk or a configured database.
 set -euo pipefail
@@ -65,6 +65,11 @@ healthy
 [[ $(status "$url/days/2026-12-01") == 401 ]] || fail 'unauthenticated request was not rejected'
 [[ $(status "${auth[@]}" -X PUT -H 'Content-Type: application/json' \
   -d '{"date":"2026-12-01","revision":0,"wake":420,"bed":1380,"blocks":[]}' "$url/days") == 200 ]] || fail 'save failed'
+# Importing device days copies new dates and skips the one just saved.
+[[ $(status -X POST -H 'Content-Type: application/json' -d '{}' "$url/import") == 401 ]] || fail 'unauthenticated import was not rejected'
+[[ $(curl -fsS "${auth[@]}" -X POST -H 'Content-Type: application/json' \
+  -d '{"preferences":null,"chunks":[],"days":[{"date":"2026-12-01","revision":0,"wake":420,"bed":1380,"blocks":[]},{"date":"2026-12-02","revision":0,"wake":420,"bed":1380,"blocks":[]}]}' \
+  "$url/import") == *'"days":{"copied":["2026-12-02"],"skipped":["2026-12-01"]}'* ]] || fail 'import did not copy and skip as expected'
 
 # MCP: a bare challenge pointing at discovery, the metadata, then a tool call as the same user.
 challenge=$(curl -s -o /dev/null -w '%{http_code} %header{www-authenticate}' -X POST "$url/mcp")
