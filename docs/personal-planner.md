@@ -6,6 +6,6 @@
 - **Preferences** default to 06:30 and 22:30 until saved.
 - **Chunks** start as a small starter library until the first save or delete. After that the stored list is the library, including an empty one. The list is ordered by ID. Deleting a missing ID leaves the list unchanged.
 - **`cachedDay`** always returns null. The store is the source of truth.
-- **`saved()`** returns only what the person saved: `{ preferences, chunks, days }`. `preferences` and `chunks` are null while still on the defaults. `days` lists every saved day by date. Use it to offer an opt-in transfer when connecting an account. Each day carries its local revision, so an importer should save it to the server as a new day (revision 0) and handle a 409 when the account already has that date.
+- **`saved()`** returns only what the person saved: `{ preferences, chunks, days }`. `preferences` and `chunks` are null while still on the defaults. `days` lists every saved day by date. Use it to offer an opt-in copy into a signed-in account with `importable` and `POST /import`, which never overwrites account data. See [import.md](import.md).
 
 Keys are JSON arrays starting with `"personal"`: `["personal","day",date]`, `["personal","days"]` (the sorted index of saved dates), `["personal","preferences"]` and `["personal","chunks"]`. The Ada and Rory demo profiles use `["local",person,date]` and are never read or written. Corrupt stored values throw instead of being replaced.
