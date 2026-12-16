@@ -40,7 +40,7 @@ export function localPlanner(person: string, storage: Cache, launch = new Date()
   };
 }
 
-// A small editable library for a personal planner that has never changed its chunks. Sorted by ID like the API.
+// A small editable library for a personal planner that has never changed its chunks. Sorted by ID.
 const starterChunks: Chunk[] = [
   { id: 'admin', title: 'Admin', icon: 'mail', duration: 30 },
   { id: 'deep-work', title: 'Deep work', icon: 'laptop', duration: 90 },
