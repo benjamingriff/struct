@@ -91,5 +91,6 @@ export function plannerApi(sql: Sql, { issuer, authorizedParties, publicUrl, ...
     await c.var.planner.deleteChunk(c.req.param('id'));
     return c.body(null, 204);
   });
+  app.post('/import', async (c) => c.json(await c.var.planner.importLocal(await c.req.json())));
   return app;
 }

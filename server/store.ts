@@ -1,5 +1,6 @@
 import type { Sql } from 'postgres';
 import { chunk, plan, preferences, type Chunk, type Plan, type Preferences } from '../src/domain/planner.ts';
+import type { ImportResult, LocalImport } from '../src/domain/transfer.ts';
 
 /** Scope every operation to a single authenticated account. */
 export function plannerStore(sql: Sql, account: string) {
@@ -52,6 +53,45 @@ export function plannerStore(sql: Sql, account: string) {
             update planner_days set revision = revision + 1, wake = ${wake}, bed = ${bed}, blocks = ${sql.json(blocks)}
             where account_id = ${account} and local_date = ${date} and revision = ${revision}`;
       return result.count === 1 ? { ...day, revision: revision + 1 } : null;
+    },
+
+    /**
+     * Insert-only copy of device data in one transaction. Existing preferences, chunk IDs and dates are left alone
+     * and reported as skipped, so retries and concurrent writers never overwrite. Rows go in key order to avoid deadlocks.
+     */
+    async importLocal({ preferences, chunks, days }: LocalImport): Promise<ImportResult> {
+      const chunkIds = chunks.map((c) => c.id);
+      const dates = days.map((d) => d.date);
+      const split = (sent: string[], copied: { key: string }[]) => {
+        const done = new Set(copied.map((row) => row.key));
+        return { copied: sent.filter((k) => done.has(k)), skipped: sent.filter((k) => !done.has(k)) };
+      };
+      return sql.begin(async (tx) => {
+        const savedPreferences = preferences
+          ? await tx`
+            insert into planner_preferences (account_id, wake, bed) values (${account}, ${preferences.wake}, ${preferences.bed})
+            on conflict do nothing`
+          : null;
+        const copiedChunks = await tx<{ key: string }[]>`
+          insert into planner_chunks (account_id, id, title, icon, duration)
+          select ${account}, c.id, c.title, c.icon, c.duration
+          from jsonb_to_recordset(${tx.json(chunks)}) as c(id text, title text, icon text, duration smallint)
+          order by c.id collate "C"
+          on conflict do nothing
+          returning id as key`;
+        const copiedDays = await tx<{ key: string }[]>`
+          insert into planner_days (account_id, local_date, revision, wake, bed, blocks)
+          select ${account}, d.date, 1, d.wake, d.bed, d.blocks
+          from jsonb_to_recordset(${tx.json(days)}) as d(date date, wake smallint, bed smallint, blocks jsonb)
+          order by d.date
+          on conflict do nothing
+          returning to_char(local_date, 'YYYY-MM-DD') as key`;
+        return {
+          preferences: savedPreferences ? (savedPreferences.count === 1 ? 'copied' : 'skipped') : 'none',
+          chunks: split(chunkIds, copiedChunks),
+          days: split(dates, copiedDays),
+        };
+      });
     },
   };
 }
