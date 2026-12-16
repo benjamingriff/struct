@@ -154,7 +154,7 @@ export function Settings({ screen, go, account, injected, planner, personal, rem
 
   // Root, and the fallback while a sub-screen's data is unavailable.
   const failed = prefs === null || library === null;
-  const row = accountRow(account, injected);
+  const row = accountRow(account);
   return (
     <>
       <TitleBar back={() => go(null)} backLabel="Done" title="Settings" />
@@ -196,7 +196,7 @@ export function Settings({ screen, go, account, injected, planner, personal, rem
 // An ellipsis while loading, nothing once loading failed.
 const pending = (value: null | undefined) => (value === undefined ? '…' : undefined);
 
-function accountRow(account: Account, injected: boolean) {
+function accountRow(account: Account) {
   if (account.status === 'signedIn') return { label: 'Your account', value: 'Connected' };
   if (account.status === 'signedOut') return { label: 'Connect account', value: 'Optional' };
   return { label: 'Connect account', value: 'Unavailable' };
