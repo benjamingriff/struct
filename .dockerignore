@@ -1,0 +1,11 @@
+# Allow only what the API runs. Everything else, including any local env file, stays out.
+*
+!package.json
+!package-lock.json
+!server/
+!src/domain/
+**/*.test.ts
+server/fixtures.ts
+server/local.ts
+server/seed.sql
+server/*.sh
