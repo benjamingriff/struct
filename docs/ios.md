@@ -39,6 +39,7 @@ These steps need your Apple Developer sign-in, so run them yourself. The Expo ac
    "submit": { "production": { "ios": { "ascAppId": "<Apple ID>" } } }
    ```
    Without it, `eas submit` asks for an Apple sign-in to find or create the app.
+4. In the app's TestFlight tab, add an Internal Testing group with yourself (and anyone with an App Store Connect role) and turn on automatic distribution.
 
 ## Release to TestFlight
 
@@ -54,7 +55,7 @@ This uses one of the free plan's monthly iOS builds. Expect the queue, about 20 
 npx eas-cli@latest submit --platform ios --profile production --latest
 ```
 
-Once Apple emails that the build is processed, open the app's TestFlight tab in App Store Connect, add an Internal Testing group with yourself (and anyone with an App Store Connect role), and turn on automatic distribution. Install TestFlight on the iPhone and accept the invite. Internal builds need no App Review. TestFlight builds expire after 90 days.
+Once Apple emails that the build is processed, check it is listed in the Internal Testing group. If not, use Add Builds there. Install TestFlight on the iPhone and accept the invite. Internal builds need no App Review. TestFlight builds expire after 90 days.
 
 ## Build-time settings
 
@@ -65,4 +66,4 @@ npx eas-cli@latest env:set --name EXPO_PUBLIC_API_URL --value https://<api> --en
 npx eas-cli@latest env:set --name EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY --value pk_live_... --environment production --visibility plaintext
 ```
 
-Leave them unset to build the local-profile app.
+Leave them unset and the app keeps its on-device profiles.
