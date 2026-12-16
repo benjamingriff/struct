@@ -9,5 +9,12 @@
       "autoIncrement": true,
       "node": "24.22.0"
     }
+  },
+  "submit": {
+    "production": {
+      "ios": {
+        "ascAppId": "6848196432"
+      }
+    }
   }
 }
