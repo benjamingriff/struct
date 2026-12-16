@@ -26,7 +26,7 @@ None of these start a build or use Apple credentials. The upload skips gitignore
 
 ## One-time Apple setup
 
-These steps need your Apple Developer sign-in, so run them yourself. They are safe to re-run: the menu shows what is already set up.
+These steps need your Apple Developer sign-in, so run them yourself. Re-running step 1 is safe: the menu shows what is already set up.
 
 1. Register the bundle ID and create the provisioning profile:
    ```sh
