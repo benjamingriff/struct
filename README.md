@@ -40,7 +40,7 @@ Parse incoming data with `src/domain/planner.ts` before using the account-scoped
 
 ## Local planner API
 
-Run `npm run api:local` with the same prerequisites as `test:db`. It starts a fresh seeded database and Hono on `http://127.0.0.1:8787`. Use either printed token as `Authorization: Bearer <token>`. They expire in one hour. Restarting resets the fixtures and keys. No Clerk account or environment file is required.
+Run `npm run api:local` with the same prerequisites as `test:db`. It starts a fresh seeded database and Hono on `http://127.0.0.1:8787`. It prints a REST and an MCP token for each fixture user. Send a REST token as `Authorization: Bearer <token>`. Tokens expire in one hour. Restarting resets the fixtures and keys. No Clerk account or environment file is required.
 
 ```sh
 curl -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8787/days/2026-12-01
@@ -57,7 +57,7 @@ curl -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8787/days/2026-12-01
 Types and strict schemas live in `src/domain/planner.ts`. A Plan contains `{ date, revision, wake, bed, blocks }`. Each block is `{ id, title, icon, start, end, done, timing? }`. Omitted timing means `flexible`. A `fixed` start stays put. A `clear` interval is protected and must have `done: false`. MCP preserves locks on existing IDs when timing is omitted. A full block list still removes omitted IDs, including locked blocks. Explicitly set `flexible` to unlock before moving a locked block. Assign a new block ID when scheduling a chunk. Send explicit completion only. Invalid requests return 400. On 409 reload the day and reconcile edits before saving again. Never automatically retry against a newer revision.
 
 - **Mobile** creates `mobilePlanner(baseUrl, { userId, getToken })` from `src/data/planner.ts` for the active Clerk session. Pass the base URL without a trailing slash. Use `day(date)` and `saveDay(plan)` online. Read `cachedDay(date)` explicitly offline. It returns the last cached snapshot or null. Cache keys include server, account and date. Drop the adapter and displayed state on account change. Writes require a connection. HTTP failures throw `PlannerError` with a status code.
-- **Auth** in `server/api.ts` verifies Clerk session tokens locally with the issuer and public key. Missing or invalid sessions return 401. The optional `X-Planner-Account` header protects against session changes (403 on mismatch). Only the verified user ID determines ownership.
+- **Auth** in `server/api.ts` verifies Clerk session tokens locally with the issuer and public key. REST routes accept only session tokens, so connector OAuth tokens get 401 there. Missing or invalid sessions return 401. The optional `X-Planner-Account` header protects against session changes (403 on mismatch). Only the verified user ID determines ownership.
 
 For a clean offline test after restarting the disposable server, pass a fresh test cache as the third argument to `mobilePlanner`. The default SQLite cache keeps the highest revision for each day, which can outlive a reset of the local fixtures.
 
@@ -65,9 +65,9 @@ Pass a signed-in `connection` prop with `{ baseUrl, userId, getToken }` to App t
 
 ## Local planner MCP
 
-With `npm run api:local` running, connect a Streamable HTTP client to `http://127.0.0.1:8787/mcp`. Send `Authorization: Bearer <token>` on every request using one of the disposable tokens above. Each request uses the same authenticated planner as the API. Tool arguments never select an account.
+With `npm run api:local` running, connect a Streamable HTTP client to `http://127.0.0.1:8787/mcp`. Send `Authorization: Bearer <token>` on every request using a printed MCP token. /mcp accepts only Clerk OAuth access tokens issued for its exact URL, never the app's session tokens. Each token acts for the same Clerk user as the app. Tool arguments never select an account. [Remote MCP](docs/mcp.md) covers OAuth discovery, the token rules and the Clerk and connector setup.
 
-To try the SDK from the repo root, put a disposable token in the `TOKEN` environment variable and run the following with `node --input-type=module` on stdin.
+To try the SDK from the repo root, put a printed MCP token in the `TOKEN` environment variable and run the following with `node --input-type=module` on stdin.
 
 ```js
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -92,7 +92,7 @@ await client.close();
 
 Resolve “tomorrow” in the person's local calendar and send YYYY-MM-DD. Use whole minutes from midnight, unique block IDs and non-overlapping intervals within wake and bed. Read the day first and preserve completion when revising it. On a tool error (`isError`), inspect the text. For `revision_conflict`, call `get_day` again and reconcile the person's changes before submitting a new plan.
 
-`npm run test:db` exercises all six tools with the SDK client, two accounts and the mobile adapter, including a stale write after a phone edit.
+`npm run test:db` exercises all six tools with the SDK client, two accounts and the mobile adapter, including a stale write after a phone edit. It also checks discovery and which tokens /mcp and REST refuse.
 
 ## Layout
 

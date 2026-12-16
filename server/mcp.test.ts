@@ -16,8 +16,9 @@ test('an MCP agent plans tomorrow, respects mobile edits and stays within its ac
   if (!url) throw new Error('Use npm run test:db');
   const sql = postgres(url);
   const sessions = testSessions();
-  const api = plannerApi(sql, sessions.auth);
-  const server = serve({ fetch: api.fetch, hostname: '127.0.0.1', port: 0 });
+  // The resource URL depends on the port, so build the API once the server listens.
+  let api: ReturnType<typeof plannerApi> | undefined;
+  const server = serve({ fetch: (request) => api!.fetch(request), hostname: '127.0.0.1', port: 0 });
   t.after(async () => {
     server.close();
     await sql.end();
@@ -26,10 +27,12 @@ test('an MCP agent plans tomorrow, respects mobile edits and stays within its ac
   const address = server.address();
   assert.ok(address && typeof address === 'object');
   const base = 'http://127.0.0.1:' + address.port;
+  api = plannerApi(sql, { ...sessions.auth, publicUrl: base });
   const endpoint = new URL('/mcp', base);
   const userId = 'user_mcp_alex';
-  const token = sessions.token(userId);
-  const phone = mobilePlanner(base, { userId, getToken: async () => token }, { getItem: async () => null, setItem: async () => {} });
+  const token = sessions.oauth(userId, endpoint.href);
+  const session = sessions.token(userId);
+  const phone = mobilePlanner(base, { userId, getToken: async () => session }, { getItem: async () => null, setItem: async () => {} });
 
   assert.equal((await fetch(endpoint, { method: 'POST' })).status, 401);
   assert.equal(
@@ -51,8 +54,9 @@ test('an MCP agent plans tomorrow, respects mobile edits and stays within its ac
     await client.connect(transport);
     return client;
   }
+  await assert.rejects(connect(session), /invalid_token/);
   const agent = await connect(token);
-  const sam = await connect(sessions.token('user_mcp_sam'));
+  const sam = await connect(sessions.oauth('user_mcp_sam', endpoint.href));
   assert.deepEqual((await agent.listTools()).tools.map((tool) => tool.name).sort(), [
     'create_chunk',
     'get_day',
