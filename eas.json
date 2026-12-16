@@ -11,7 +11,8 @@
     },
     "testflight": {
       "extends": "production",
-      "environment": "preview"
+      "environment": "preview",
+      "channel": "testflight"
     }
   },
   "submit": {
