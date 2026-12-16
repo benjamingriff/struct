@@ -1,10 +1,14 @@
-import { dateKey } from '../domain/day.ts';
 import { chunk, chunkId, localDate, plan, preferences, type Plan, type Chunk, type Preferences } from '../domain/planner.ts';
-import { DEFAULT_BED, DEFAULT_WAKE, sampleDay } from '../domain/sample.ts';
+import { DEFAULT_BED, DEFAULT_WAKE } from '../domain/sample.ts';
 import { PlannerError, type mobilePlanner, type Cache } from './planner.ts';
 
 type Remote = ReturnType<typeof mobilePlanner>;
-export type Planner = Pick<Remote, 'day' | 'saveDay' | 'cachedDay' | 'chunks'>;
+
+/** What the UI needs from a planner: the device's personal planner or a signed-in account's `mobilePlanner`. */
+export type Planner = Pick<
+  Remote,
+  'day' | 'saveDay' | 'cachedDay' | 'chunks' | 'preferences' | 'savePreferences' | 'saveChunk' | 'deleteChunk'
+>;
 
 // Write a whole day only if the stored revision still matches the one the caller read.
 async function saveRevision(storage: Cache, key: string, day: Plan) {
@@ -14,30 +18,6 @@ async function saveRevision(storage: Cache, key: string, day: Plan) {
     return JSON.stringify(saved);
   });
   return saved;
-}
-
-// Local profiles use the same revision and calendar semantics as a connected session.
-export function localPlanner(person: string, storage: Cache, launch = new Date()): Planner {
-  const key = (date: string) => JSON.stringify(['local', person, date]);
-  const first = key('first');
-  return {
-    async day(date) {
-      const raw = await storage.getItem(key(date));
-      if (raw) return plan.parse(JSON.parse(raw));
-      if (person === 'Ada' && !(await storage.getItem(first))) await storage.setItem(first, (previous) => previous ?? dateKey(launch));
-      const seed = person === 'Ada' && date === (await storage.getItem(first));
-      return { date, revision: 0, wake: DEFAULT_WAKE, bed: DEFAULT_BED, blocks: seed ? sampleDay(launch).blocks : [] };
-    },
-    saveDay: (day) => saveRevision(storage, key(day.date), day),
-    async chunks(): Promise<Chunk[]> {
-      return sampleDay(launch)
-        .blocks.filter((b) => ['deep', 'walk', 'lunch', 'inbox', 'dinner'].includes(b.id))
-        .map(({ id, title, icon, start, end }) => ({ id, title, icon, duration: end - start }));
-    },
-    async cachedDay() {
-      return null;
-    },
-  };
 }
 
 // A small editable library for a personal planner that has never changed its chunks. Sorted by ID.
@@ -52,15 +32,12 @@ const starterChunks: Chunk[] = [
 /** Only what the person actually saved. Null means still on the defaults. */
 export type SavedPersonal = { preferences: Preferences | null; chunks: Chunk[] | null; days: Plan[] };
 
-export type PersonalPlanner = Pick<
-  Remote,
-  'day' | 'saveDay' | 'cachedDay' | 'chunks' | 'preferences' | 'savePreferences' | 'saveChunk' | 'deleteChunk'
-> & { saved(): Promise<SavedPersonal> };
+export type PersonalPlanner = Planner & { saved(): Promise<SavedPersonal> };
 
 /**
- * The single on-device planner, stored in the SQLite key-value store and separate from the Ada and Rory demo keys.
- * Unsaved days start empty with the current wake and bed preferences. A saved day keeps its own bounds.
- * Use saved() to offer an opt-in transfer of real plans when connecting an account.
+ * The single on-device planner the app uses without an account, stored in the SQLite key-value store. Keys left by
+ * the retired Ada and Rory demo are never read or removed. Unsaved days start empty with the current wake and bed
+ * preferences. A saved day keeps its own bounds. Use saved() to offer an opt-in copy into a signed-in account.
  */
 export function personalPlanner(storage: Cache): PersonalPlanner {
   const key = (...path: string[]) => JSON.stringify(['personal', ...path]);

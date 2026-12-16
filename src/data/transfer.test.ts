@@ -1,9 +1,10 @@
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { personalPlanner } from './days.ts';
+import { personalPlanner, type SavedPersonal } from './days.ts';
 import type { Cache } from './planner.ts';
-import { importable } from './transfer.ts';
+import { importable, prepareCopy, sendCopy } from './transfer.ts';
+import type { ImportResult, LocalImport } from '../domain/transfer.ts';
 
 const block = { id: 'b1', title: 'Write', icon: 'laptop', start: 540, end: 600, done: false } as const;
 
@@ -37,4 +38,33 @@ test('a copy holds saved preferences, the saved library, today and later days as
   );
   assert.deepEqual(kv, before);
   assert.throws(() => importable({ preferences: null, chunks: null, days: [] }, '16/12/2026'));
+});
+
+test('a previewed copy is sent unchanged, only to the account and date it was previewed for', async () => {
+  const saved: SavedPersonal = {
+    preferences: { wake: 420, bed: 1380 },
+    chunks: [{ id: 'yoga', title: 'Yoga', icon: 'star', duration: 30 }],
+    days: [{ date: '2026-12-16', revision: 2, wake: 420, bed: 1380, blocks: [block] }],
+  };
+  let reads = 0;
+  const prepared = await prepareCopy({ saved: async () => (reads++, saved) }, 'user_a', '2026-12-16');
+  const sent: LocalImport[] = [];
+  const result: ImportResult = {
+    preferences: 'copied',
+    chunks: { copied: ['yoga'], skipped: [] },
+    days: { copied: [], skipped: ['2026-12-16'] },
+  };
+  const remote = {
+    async importLocal(value: LocalImport) {
+      sent.push(value);
+      return result;
+    },
+  };
+  assert.equal(await sendCopy(remote, prepared, { userId: 'user_b', today: '2026-12-16' }), null);
+  assert.equal(await sendCopy(remote, prepared, { userId: 'user_a', today: '2026-12-17' }), null);
+  assert.equal(sent.length, 0);
+  assert.equal(await sendCopy(remote, prepared, { userId: 'user_a', today: '2026-12-16' }), result);
+  assert.equal(reads, 1);
+  assert.equal(sent[0], prepared.copy);
+  assert.deepEqual(prepared.copy, importable(saved, '2026-12-16'));
 });

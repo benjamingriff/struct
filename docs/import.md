@@ -17,6 +17,10 @@ const result = await remote.importLocal(copy); // after the person confirms
 - `preferences` and `chunks` are sent only when saved. Null means still on the defaults and nothing is sent. A saved library is sent whole, which can include starter chunks after any edit, so the preview should show the real counts.
 - Errors throw `PlannerError`: 401 for a missing or invalid session, 403 if the session changed to another account, 400 for an invalid request, 413 over the 5 MiB body limit. More than 1000 chunks or days fails validation before sending.
 
+## In the app
+
+Settings → Your account → Copy from this iPhone reads the device once with `prepareCopy` and shows the counts: wake and bed (or Not saved), chunks and days from today on. Copy to account calls `sendCopy`, which sends that exact value only if the same account is still signed in on the same local date. Otherwise nothing is sent and a fresh preview is shown. The preview lives in the per-account settings content, so signing out or switching accounts discards it. After a copy the visible day and settings reload, and the account screen summarises what was copied and what the account already had.
+
 ## Result
 
 ```ts

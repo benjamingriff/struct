@@ -1,87 +1,67 @@
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Storage } from 'expo-sqlite/kv-store';
-import { localPlanner, loadDay, type Planner, type Snapshot } from '../data/days.ts';
-import { mobilePlanner, PlannerError, type Session } from '../data/planner.ts';
+import { loadDay, type Planner, type Snapshot } from '../data/days.ts';
+import { PlannerError } from '../data/planner.ts';
 import { dateKey, localDay, navigateDay, tick, type Preview } from '../domain/day.ts';
 import type { Block } from '../domain/types.ts';
 import { formatDayTitle } from '../domain/time.ts';
 import { useDay } from './useDay.ts';
 import { DayScreen } from './DayScreen.tsx';
-import { Sheet } from './Sheet.tsx';
 import { Planning } from './Planning.tsx';
 import { Chevron, Lock, Person } from './icons.tsx';
 import { colors, fonts } from './theme.ts';
 
-export type Connection = Session & { baseUrl: string };
+type Props = {
+  /** The planner to show, or null while the account is still starting so nothing local shows in the meantime. */
+  planner: Planner | null;
+  /** Bump to reload the visible day, for example after wake and bed change. */
+  version: number;
+  /** Opens settings from the top-left person button. Omit to disable it. */
+  openSettings?: () => void;
+};
 
-export function PlannerScreen({ connection }: { connection?: Connection }) {
-  const [person, setPerson] = useState('Ada');
-  const [choosing, setChoosing] = useState(false);
+/** Day and Planning for one planner. Mount one per account so nothing displayed outlives it. */
+export function PlannerScreen({ planner, version, openSettings }: Props) {
   const [clock, setClock] = useDay();
   const [planning, setPlanning] = useState(false);
   const [reload, setReload] = useState(0);
   const date = clock.selected ?? clock.today;
-  const [source] = useState(() => connection && mobilePlanner(connection.baseUrl, connection));
-  const account = connection?.userId ?? person;
   const key = dateKey(date);
   const change = (step: -1 | 0 | 1) => {
     setClock((c) => navigateDay(c, step));
     if (!step) setReload((r) => r + 1);
   };
   return (
-    <>
-      <SelectedDay
-        key={JSON.stringify([account, key, reload])}
-        source={source}
-        date={date}
-        now={clock.selected ? -1 : clock.minute}
-        tomorrow={+localDay(clock.today, 1) === +date}
-        planning={planning}
-        toggle={() => setPlanning(!planning)}
-        navigate={change}
-        person={person}
-        switchPerson={connection ? undefined : () => setChoosing(true)}
-        reload={() => setReload((r) => r + 1)}
-      />
-      {choosing ? (
-        <Sheet title="Whose plan?" cancel={() => setChoosing(false)}>
-          {['Ada', 'Rory'].map((name) => (
-            <Pressable
-              key={name}
-              accessibilityRole="button"
-              accessibilityState={{ selected: name === person }}
-              onPress={() => {
-                setPerson(name);
-                setChoosing(false);
-              }}
-            >
-              <Text style={[s.label, { paddingVertical: 14, color: name === person ? colors.onDarkAccent : '#fff' }]}>{name}</Text>
-            </Pressable>
-          ))}
-        </Sheet>
-      ) : null}
-    </>
+    <SelectedDay
+      key={JSON.stringify([key, reload, version])}
+      planner={planner}
+      date={date}
+      now={clock.selected ? -1 : clock.minute}
+      tomorrow={+localDay(clock.today, 1) === +date}
+      planning={planning}
+      toggle={() => setPlanning(!planning)}
+      navigate={change}
+      openSettings={openSettings}
+      reload={() => setReload((r) => r + 1)}
+    />
   );
 }
 
 type SelectedProps = {
-  source?: Planner;
+  planner: Planner | null;
   date: Date;
   now: number;
   tomorrow: boolean;
   planning: boolean;
   toggle: () => void;
   navigate: (step: -1 | 0 | 1) => void;
-  person: string;
-  switchPerson?: () => void;
+  openSettings?: () => void;
   reload: () => void;
 };
 
 // Each mount owns exactly one account and date, including pending reads, preview and undo.
-function SelectedDay({ source, date, now, tomorrow, planning, toggle, navigate, person, switchPerson, reload }: SelectedProps) {
-  const [planner] = useState(() => source ?? localPlanner(person, Storage));
+function SelectedDay({ planner, date, now, tomorrow, planning, toggle, navigate, openSettings, reload }: SelectedProps) {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [history, setHistory] = useState<Block[][]>([]);
@@ -89,13 +69,13 @@ function SelectedDay({ source, date, now, tomorrow, planning, toggle, navigate, 
   const saving = useRef(false);
   const key = dateKey(date);
   useEffect(() => {
-    void loadDay(planner, key).then(setSnapshot);
+    if (planner) void loadDay(planner, key).then(setSnapshot);
   }, [planner, key]);
   const day = snapshot?.day;
   const problem = snapshot?.problem;
   const readOnly = busy || !!problem;
   async function save(blocks: Block[], action: 'edit' | 'tick' | 'undo' = 'edit') {
-    if (!day || readOnly || saving.current || preview) return;
+    if (!planner || !day || readOnly || saving.current || preview) return;
     saving.current = true;
     setBusy(true);
     try {
@@ -120,15 +100,15 @@ function SelectedDay({ source, date, now, tomorrow, planning, toggle, navigate, 
   const header = (color: string) => (
     <View style={[s.header, { paddingTop: insets.top + 2 }]} pointerEvents={busy ? 'none' : 'auto'}>
       <View style={s.row}>
-        {switchPerson ? (
-          <Pressable style={s.action} accessibilityRole="button" accessibilityLabel={person + ', switch person'} onPress={switchPerson}>
-            <Text style={[s.label, { color }]}>{person === 'Ada' ? 'AL' : 'RK'}</Text>
-          </Pressable>
-        ) : (
-          <View style={s.action}>
-            <Person color={color} />
-          </View>
-        )}
+        <Pressable
+          style={s.action}
+          accessibilityRole="button"
+          accessibilityLabel="Settings"
+          disabled={!openSettings}
+          onPress={openSettings}
+        >
+          <Person color={openSettings ? color : color + '55'} />
+        </Pressable>
         <View style={s.mode}>
           <Lock color={planning ? colors.onDarkAccent : color} open={planning} />
           <Text style={[s.label, { color }]}>{planning ? 'Planning' : 'Day'}</Text>
@@ -171,7 +151,7 @@ function SelectedDay({ source, date, now, tomorrow, planning, toggle, navigate, 
       ) : null}
     </View>
   );
-  if (!day) return <View style={s.empty}>{header('#FFFFFF')}</View>;
+  if (!planner || !day) return <View style={s.empty}>{header('#FFFFFF')}</View>;
   const emptyLabel = tomorrow ? 'Tomorrow is clear' : 'Nothing planned';
   if (planning)
     return (
