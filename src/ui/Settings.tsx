@@ -8,6 +8,7 @@ import { PlannerError, type mobilePlanner } from '../data/planner.ts';
 import { prepareCopy, sendCopy, type PreparedCopy } from '../data/transfer.ts';
 import { dateKey } from '../domain/day.ts';
 import { chunk, type Chunk, type Preferences } from '../domain/planner.ts';
+import { DAY_END } from '../domain/schedule.ts';
 import { formatDuration, formatPaddedClock, parseClock } from '../domain/time.ts';
 import type { ImportResult } from '../domain/transfer.ts';
 import type { ChunkIcon } from '../domain/types.ts';
@@ -78,7 +79,12 @@ export function Settings({ screen, go, account, injected, planner, personal, rem
     setAttempt((n) => n + 1);
   };
   // After a chunk change. A failed refresh shows as a load failure, never as a failed save.
-  const refreshLibrary = () => void planner.chunks().then(setLibrary, () => setLibrary(null));
+  const refreshes = useRef(0);
+  const refreshLibrary = () => {
+    const mine = ++refreshes.current;
+    const apply = (value: Chunk[] | null) => mine === refreshes.current && setLibrary(value);
+    void planner.chunks().then(apply, () => apply(null));
+  };
   const signedIn = account.status === 'signedIn' ? account : null;
 
   if ((screen === 'wake' || screen === 'bed') && prefs)
@@ -140,11 +146,10 @@ export function Settings({ screen, go, account, injected, planner, personal, rem
         personal={personal}
         remote={remote}
         back={() => go('account')}
-        done={(result) => {
+        copied={(result) => {
           setCopied(result);
           reload();
           changed();
-          go('account');
         }}
       />
     );
@@ -283,18 +288,19 @@ function CopyScreen({
   personal,
   remote,
   back,
-  done,
+  copied,
 }: {
   userId: string;
   personal: Props['personal'];
   remote: NonNullable<Props['remote']>;
   back: () => void;
-  done: (result: ImportResult) => void;
+  /** Runs for every committed copy, even after settings closed, so the account view always reloads. */
+  copied: (result: ImportResult) => void;
 }) {
   const [prepared, setPrepared] = useState<PreparedCopy | null>();
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
-  const live = useRef(true);
+  const live = useLive();
   // One snapshot of the device per visit, for the local date it was read on.
   const preview = useCallback(
     () =>
@@ -302,14 +308,10 @@ function CopyScreen({
         (value) => live.current && setPrepared(value),
         () => live.current && setPrepared(null),
       ),
-    [personal, userId],
+    [personal, userId, live],
   );
   useEffect(() => {
-    live.current = true;
     void preview();
-    return () => {
-      live.current = false;
-    };
   }, [preview]);
   const copy = prepared?.copy;
   const empty = !!copy && !copy.preferences && !copy.chunks.length && !copy.days.length;
@@ -319,8 +321,9 @@ function CopyScreen({
     setError(null);
     try {
       const result = await sendCopy(remote, prepared, { userId, today: dateKey(new Date()) });
+      if (result) copied(result);
       if (!live.current) return;
-      if (result) return done(result);
+      if (result) return back();
       // The local date moved on since the preview, so today's set of days is different.
       setPrepared(undefined);
       setError('The date changed, so the preview was refreshed. Check it and copy again.');
@@ -333,7 +336,7 @@ function CopyScreen({
   }
   return (
     <>
-      <TitleBar back={back} title="Copy from this iPhone" />
+      <TitleBar back={back} busy={sending} title="Copy from this iPhone" />
       <ScrollView>
         <Text style={s.p}>
           Copy today’s plan, upcoming days and reusable chunks into your account. Skip anything already saved there. Your local copy stays
@@ -399,16 +402,19 @@ function TimeScreen({
   const [text, setText] = useState(formatPaddedClock(prefs[kind]));
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const live = useLive();
   async function apply() {
-    const minutes = parseClock(text);
+    // A day can end at midnight, so bedtime alone accepts 24:00.
+    const minutes = kind === 'bed' && /^24:?00$/.test(text.trim()) ? DAY_END : parseClock(text);
     const next = { ...prefs, [kind]: minutes };
     if (Number.isNaN(minutes)) return setError('Enter a 24-hour time like 06:30.');
     if (next.wake >= next.bed) return setError(kind === 'bed' ? 'Choose a bedtime after wake-up.' : 'Choose a wake-up before bedtime.');
     setSaving(true);
     try {
       await save(next);
-      back();
+      if (live.current) back();
     } catch (e) {
+      if (!live.current) return;
       setError(problem(e, 'save'));
       setSaving(false);
     }
@@ -417,6 +423,7 @@ function TimeScreen({
     <>
       <TitleBar
         back={back}
+        busy={saving}
         title={kind === 'wake' ? 'Wake up' : 'Bedtime'}
         action={
           <Link disabled={saving} onPress={() => void apply()}>
@@ -470,13 +477,15 @@ function ChunkScreen({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const name = useRef<ComponentRef<typeof TextInput>>(null);
+  const live = useLive();
   async function run(action: () => Promise<void>, verb: 'save' | 'delete') {
     setBusy(true);
     setError(null);
     try {
       await action();
-      back();
+      if (live.current) back();
     } catch (e) {
+      if (!live.current) return;
       setError(problem(e, verb));
       setBusy(false);
     }
@@ -494,6 +503,7 @@ function ChunkScreen({
     <>
       <TitleBar
         back={back}
+        busy={busy}
         title={isNew ? 'New chunk' : 'Edit chunk'}
         action={
           <Link disabled={busy} onPress={apply}>
@@ -553,21 +563,38 @@ function ChunkScreen({
   );
 }
 
+/** False once the screen unmounts, for example when settings close mid-save, so a late result never navigates. */
+function useLive() {
+  const live = useRef(true);
+  useEffect(() => {
+    live.current = true;
+    return () => {
+      live.current = false;
+    };
+  }, []);
+  return live;
+}
+
 function TitleBar({
   back,
   backLabel = 'Back',
+  busy,
   title,
   action,
 }: {
   back: () => void;
   backLabel?: string;
+  /** Holds the screen while its save runs, so a late result never lands on another screen. */
+  busy?: boolean;
   title: string;
   action?: ReactNode;
 }) {
   return (
     <View style={s.titlebar}>
       <View style={s.side}>
-        <Link onPress={back}>{backLabel}</Link>
+        <Link disabled={busy} onPress={back}>
+          {backLabel}
+        </Link>
       </View>
       <Text accessibilityRole="header" numberOfLines={1} style={s.title}>
         {title}
