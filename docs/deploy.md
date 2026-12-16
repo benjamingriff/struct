@@ -15,7 +15,7 @@ Only merged `main` deploys. From a clean checkout of `origin/main`, with the Rai
 scripts/staging.sh deploy
 ```
 
-The script refuses local changes or any commit other than `origin/main`. It uploads the checkout with `railway up`, waits for the deployment and checks `/health` and an unauthenticated request against the public URL. Railway then:
+The script refuses local changes or any commit other than `origin/main`. It uploads the checkout with `railway up`, waits for the deployment, then checks `/health`, that REST refuses a missing token, and that `/mcp` answers with the OAuth challenge and discovery metadata for `PUBLIC_URL`. Railway then:
 
 1. builds the image,
 2. runs migrations in a separate container (`node server/main.ts migrate`), and stops the deploy if they fail,
@@ -32,7 +32,7 @@ To roll back, check out the earlier `main` commit and run `railway up` with the 
 | --- | --- |
 | `DATABASE_URL` | `${{Postgres.DATABASE_URL}}`, the private connection string |
 | `PORT` | `8080`, the port the public domain targets |
-| `PUBLIC_URL` | The public origin, without a path. The API receives it as `publicUrl` for MCP OAuth. |
+| `PUBLIC_URL` | The public origin, without a path. The API receives it as `publicUrl`, which turns on `/mcp`. See [mcp.md](mcp.md). |
 | `CLERK_PUBLISHABLE_KEY` | The development publishable key. The token issuer is derived from it. |
 | `CLERK_SECRET_KEY` | The development secret key |
 | `CLERK_JWT_KEY` | The PEM public key from the issuer's `/.well-known/jwks.json`. Rerun `configure` if Clerk rotates its keys. |
@@ -54,6 +54,6 @@ To roll back, check out the earlier `main` commit and run `railway up` with the 
 bash scripts/smoke-image.sh
 ```
 
-This builds the real image and runs it against a disposable Postgres on a private Docker network. It checks that migrations apply once and then do nothing, that health, auth rejection and a save all work, that SIGTERM exits cleanly, and that the save survives a restart. It uses a throwaway signing key from `server/fixtures.ts`, never Clerk. CI runs it on every pull request.
+This builds the real image and runs it against a disposable Postgres on a private Docker network. It checks that migrations apply once and then do nothing, that health, auth rejection, a save, the MCP challenge, discovery and an OAuth tool call all work, that SIGTERM exits cleanly, and that the save survives a restart. It uses a throwaway signing key from `server/fixtures.ts`, never Clerk. CI runs it on every pull request.
 
 The image contains only `package.json`, the lockfile, production packages, `server/` and `src/domain/`. `.dockerignore` keeps tests, `server/fixtures.ts`, `server/local.ts`, `server/seed.sql` and shell scripts out.

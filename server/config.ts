@@ -3,8 +3,7 @@ import { z } from 'zod';
 import type { plannerApi } from './api.ts';
 
 type Env = Record<string, string | undefined>;
-// plannerApi ignores `publicUrl` until its MCP OAuth support accepts it.
-type ApiConfig = Parameters<typeof plannerApi>[1] & { publicUrl?: string };
+type ApiConfig = Parameters<typeof plannerApi>[1];
 
 const origin = z
   .url({ protocol: /^https?$/ })

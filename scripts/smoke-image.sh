@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Build the API image and run it against a disposable Postgres on a private Docker network:
-# migrations twice, health, auth, a save, then a graceful stop and restart that keeps the save.
+# migrations twice, health, auth, a save, MCP OAuth discovery and a tool call, then a graceful
+# stop and restart that keeps the save.
 # Uses a throwaway signing key from server/fixtures.ts, never Clerk or a configured database.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -38,7 +39,8 @@ mapfile -t session < <(node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --inp
   const s = testSessions();
   console.log(s.auth.publishableKey);
   console.log(Buffer.from(s.auth.jwtKey).toString('base64'));
-  console.log(s.token('user_smoke'));")
+  console.log(s.token('user_smoke'));
+  console.log(s.oauth('user_smoke', 'https://api.example/mcp'));")
 docker run -d --name "$id-api" --network "$id" -p 127.0.0.1::8080 \
   -e DATABASE_URL="$database" \
   -e CLERK_PUBLISHABLE_KEY="${session[0]}" \
@@ -63,6 +65,15 @@ healthy
 [[ $(status "$url/days/2026-12-01") == 401 ]] || fail 'unauthenticated request was not rejected'
 [[ $(status "${auth[@]}" -X PUT -H 'Content-Type: application/json' \
   -d '{"date":"2026-12-01","revision":0,"wake":420,"bed":1380,"blocks":[]}' "$url/days") == 200 ]] || fail 'save failed'
+
+# MCP: a bare challenge pointing at discovery, the metadata, then a tool call as the same user.
+challenge=$(curl -s -o /dev/null -w '%{http_code} %header{www-authenticate}' -X POST "$url/mcp")
+[[ $challenge == '401 Bearer scope="profile", resource_metadata="https://api.example/.well-known/oauth-protected-resource/mcp"' ]] \
+  || fail "unexpected MCP challenge: $challenge"
+[[ $(curl -fsS "$url/.well-known/oauth-protected-resource/mcp") == *'"resource":"https://api.example/mcp"'* ]] || fail 'MCP discovery'
+[[ $(curl -fsS -H "Authorization: Bearer ${session[3]}" -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_day","arguments":{"date":"2026-12-01"}}}' \
+  "$url/mcp") == *'"revision":1'* ]] || fail 'MCP tool call did not see the saved day'
 
 docker stop "$id-api" >/dev/null
 [[ $(docker inspect -f '{{.State.ExitCode}}' "$id-api") == 0 ]] || fail 'SIGTERM did not shut down cleanly'

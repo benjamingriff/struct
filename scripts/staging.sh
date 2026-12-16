@@ -98,6 +98,11 @@ deploy() {
 
   [[ $(curl -fsS "$PUBLIC_URL/health") == '{"ok":true}' ]] || fail 'health check failed'
   [[ $(curl -s -o /dev/null -w '%{http_code}' "$PUBLIC_URL/days/2026-12-01") == 401 ]] || fail 'unauthenticated request was not rejected'
+  local challenge
+  challenge=$(curl -s -o /dev/null -w '%{http_code} %header{www-authenticate}' -X POST "$PUBLIC_URL/mcp")
+  [[ $challenge == "401 Bearer scope=\"profile\", resource_metadata=\"$PUBLIC_URL/.well-known/oauth-protected-resource/mcp\"" ]] \
+    || fail "unexpected MCP challenge: $challenge"
+  [[ $(curl -fsS "$PUBLIC_URL/.well-known/oauth-protected-resource/mcp") == *"\"resource\":\"$PUBLIC_URL/mcp\""* ]] || fail 'MCP discovery'
   echo "Deployed $sha to $PUBLIC_URL"
 }
 
