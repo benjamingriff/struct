@@ -72,7 +72,7 @@ A TestFlight build checks the `testflight` channel when it launches. It starts o
 npx eas-cli@latest update --platform ios --channel testflight --environment preview --message "<what changed>"
 ```
 
-An update only reaches builds with the same runtime version. That version is a fingerprint of everything native: packages with native code, `app.json` (except `version`), the app icon, `.gitignore` and the `package.json` scripts. Change any of those and the update gets a runtime version no installed build has, so it reaches nobody until a new build ships. Check before publishing:
+An update only reaches builds with the same runtime version. That version is a fingerprint of everything native: packages with native code, `app.json` (except `version`), the app icon, `.gitignore` and most `package.json` scripts. If it changes, the update gets a runtime version no installed build has, so it reaches nobody until a new build ships. Check before publishing:
 
 ```sh
 npx expo-updates runtimeversion:resolve --platform ios                # fingerprint of this checkout
@@ -81,7 +81,7 @@ npx eas-cli@latest fingerprint:compare --build-id <build id>          # what dif
 
 EAS Build also refuses to build when its fingerprint differs from the one computed on your machine, so an update published from the commit a build was made from matches that build.
 
-If an update breaks the app, `npx eas-cli@latest update:roll-back-to-embedded --platform ios --channel testflight` sends builds back to the code inside the binary. Building with a channel creates that channel on EAS if it does not exist yet.
+If an update breaks the app, `npx eas-cli@latest update:roll-back-to-embedded --platform ios --channel testflight` sends builds back to the code inside the binary. It rolls back one runtime version, so repeat it for each runtime that got the bad update. Building with a channel creates that channel on EAS if it does not exist yet.
 
 Building with `--profile production` logs a warning that the build has no channel. That is intended: production builds ask EAS for updates without a channel, so they are never served `testflight` updates.
 
