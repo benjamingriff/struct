@@ -1,3 +1,5 @@
+import { DAY_END } from './schedule.ts';
+
 // Minutes since local midnight. Only an interval end can be 1440 (24:00).
 export type Minutes = number;
 
@@ -11,10 +13,29 @@ export function formatPaddedClock(m: Minutes): string {
   return formatClock(m).padStart(5, '0');
 }
 
-/** Minutes from a typed 24-hour time: "630", "0630", "6:30" or "06:30". NaN when it isn't a valid time of day. */
-export function parseClock(text: string): Minutes {
-  const match = /^(\d{1,2}):?([0-5]\d)$/.exec(text.trim());
-  return match && Number(match[1]) < 24 ? Number(match[1]) * 60 + Number(match[2]) : NaN;
+/** A block's start and end as the editor's wheels change them. The end may pass 24:00 while editing. */
+export type Span = { start: Minutes; end: Minutes };
+export type SpanField = 'start' | 'end' | 'duration';
+
+/** The minutes a wheel for one field shows. */
+export function spanValue({ start, end }: Span, field: SpanField): Minutes {
+  return field === 'start' ? start : field === 'end' ? end : end - start;
+}
+
+/** Set one field. A new start keeps the duration. A new end or duration keeps the start, so each updates the other. */
+export function setSpan(span: Span, field: SpanField, value: Minutes): Span {
+  if (field === 'start') return { start: value, end: value + span.end - span.start };
+  return { start: span.start, end: field === 'end' ? value : span.start + value };
+}
+
+/**
+ * Bring one field into the range its wheel shows: an end from 00:00 to 24:00, a duration of zero or more. A start is
+ * always in range. Use it when a field's wheel opens, so an end of 25:30 left by a later start becomes 24:00.
+ */
+export function fitSpan(span: Span, field: SpanField): Span {
+  if (field === 'end') return setSpan(span, 'end', Math.min(DAY_END, Math.max(0, span.end)));
+  if (field === 'duration') return setSpan(span, 'duration', Math.max(0, span.end - span.start));
+  return span;
 }
 
 /** "45m", "2h", "4h 15m". */

@@ -9,12 +9,14 @@ import { prepareCopy, sendCopy, type PreparedCopy } from '../data/transfer.ts';
 import { dateKey } from '../domain/day.ts';
 import { chunk, type Chunk, type Preferences } from '../domain/planner.ts';
 import { DAY_END } from '../domain/schedule.ts';
-import { formatDuration, formatPaddedClock, parseClock } from '../domain/time.ts';
+import { formatDuration, formatPaddedClock } from '../domain/time.ts';
 import type { ImportResult } from '../domain/transfer.ts';
 import type { ChunkIcon } from '../domain/types.ts';
+import { IconChoices } from './IconChoices.tsx';
 import { LineIcon } from './icons.tsx';
 import { ChunkIconCircle, DayMarker } from './rows.tsx';
 import { colors, fonts } from './theme.ts';
+import { TimeWheels } from './Wheel.tsx';
 
 export type SettingsScreen = 'root' | 'wake' | 'bed' | 'chunks' | 'chunk' | 'account' | 'agent' | 'copy';
 
@@ -408,15 +410,14 @@ function TimeScreen({
   save: (next: Preferences) => Promise<void>;
   back: () => void;
 }) {
-  const [text, setText] = useState(formatPaddedClock(prefs[kind]));
+  const [minutes, setMinutes] = useState(prefs[kind]);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const live = useLive();
   async function apply() {
-    // A day can end at midnight, so bedtime alone accepts 24:00.
-    const minutes = kind === 'bed' && /^24:?00$/.test(text.trim()) ? DAY_END : parseClock(text);
     const next = { ...prefs, [kind]: minutes };
-    if (Number.isNaN(minutes)) return setError('Enter a 24-hour time like 06:30.');
+    // A day can end at midnight, so bedtime alone reaches 24:00.
+    if (minutes > DAY_END) return setError('Choose a bedtime by 24:00.');
     if (next.wake >= next.bed) return setError(kind === 'bed' ? 'Choose a bedtime after wake-up.' : 'Choose a wake-up before bedtime.');
     setSaving(true);
     try {
@@ -440,23 +441,19 @@ function TimeScreen({
           </Link>
         }
       />
-      <View style={s.stepper}>
+      <View style={s.readout}>
         <DayMarker kind={kind} />
-        <TextInput
-          value={text}
-          onChangeText={(value) => {
-            setText(value);
-            setError(null);
-          }}
-          accessibilityLabel={kind === 'wake' ? 'Wake-up time' : 'Bedtime'}
-          keyboardType="numbers-and-punctuation"
-          selectTextOnFocus
-          maxLength={5}
-          returnKeyType="done"
-          onSubmitEditing={() => void apply()}
-          style={s.time}
-        />
+        <Text style={s.time}>{formatPaddedClock(minutes)}</Text>
       </View>
+      <TimeWheels
+        value={minutes}
+        change={(value) => {
+          setMinutes(value);
+          setError(null);
+        }}
+        label={kind === 'wake' ? 'Wake-up' : 'Bedtime'}
+        maxHours={kind === 'bed' ? 24 : 23}
+      />
       <Text style={s.p}>Applies to new days. Saved plans keep their times.</Text>
       {error ? (
         <Text accessibilityLiveRegion="polite" style={s.warn}>
@@ -501,13 +498,13 @@ function ChunkScreen({
   }
   const apply = () => {
     const value = chunk.safeParse({ id: draft.id, title: title.trim(), icon, duration });
-    if (!value.success) {
+    if (!title.trim()) {
       setError('Enter a name.');
       return name.current?.focus();
     }
+    if (!value.success) return setError('Choose a duration from 1m to 24h.');
     void run(() => save(value.data), 'save');
   };
-  const step = (delta: number) => setDuration(Math.max(5, Math.min(1440, duration + delta)));
   return (
     <>
       <TitleBar
@@ -535,31 +532,21 @@ function ChunkScreen({
             style={s.name}
           />
         </View>
-        <View style={s.lineup}>
-          {lineup.map((key) => (
-            <Pressable
-              key={key}
-              accessibilityRole="button"
-              accessibilityLabel={key}
-              accessibilityState={{ selected: icon === key }}
-              onPress={() => setIcon(key)}
-              style={s.choice}
-            >
-              <View style={[s.ring, icon === key && s.picked]}>
-                <ChunkIconCircle block={{ icon: key }} />
-              </View>
-            </Pressable>
-          ))}
+        <IconChoices value={icon} choose={setIcon} />
+        <View style={s.readout}>
+          <Text style={s.label}>Duration</Text>
+          <Text style={s.time}>{formatDuration(duration)}</Text>
         </View>
-        <View style={s.stepper}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Shorter" onPress={() => step(-5)} style={s.step}>
-            <Text style={s.sign}>−</Text>
-          </Pressable>
-          <Text style={s.amount}>{formatDuration(duration)}</Text>
-          <Pressable accessibilityRole="button" accessibilityLabel="Longer" onPress={() => step(5)} style={s.step}>
-            <Text style={s.sign}>+</Text>
-          </Pressable>
-        </View>
+        <TimeWheels
+          value={duration}
+          change={(value) => {
+            setDuration(value);
+            setError(null);
+          }}
+          label="Duration"
+          maxHours={24}
+          duration
+        />
         <Text style={s.p}>Scheduled blocks keep their original details.</Text>
         {error ? <Text style={s.warn}>{error}</Text> : null}
         {!isNew ? (
@@ -686,8 +673,6 @@ function copySummary(result: ImportResult) {
 // Unique enough for one person's library and valid as a chunk ID.
 const newId = () => 'c-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
 
-const lineup: ChunkIcon[] = ['laptop', 'bowl', 'mail', 'paw', 'pot', 'run', 'camera', 'video', 'star'];
-
 const symbolColor = '#D0C6EE';
 
 const s = StyleSheet.create({
@@ -724,24 +709,9 @@ const s = StyleSheet.create({
     marginBottom: 12,
   },
   appleText: { color: '#000', fontFamily: fonts.semibold, fontSize: 17 },
-  stepper: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 20, paddingVertical: 26 },
-  time: { width: 142, color: '#fff', fontFamily: fonts.semibold, fontSize: 22, fontVariant: ['tabular-nums'], paddingVertical: 6 },
-  step: { width: 48, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-  sign: { fontSize: 24, color: colors.onDarkAccent, fontFamily: fonts.semibold },
-  amount: { fontSize: 24, color: '#fff', fontFamily: fonts.bold, minWidth: 68, textAlign: 'center' },
+  readout: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: 1, borderColor: '#333039' },
+  time: { color: '#fff', fontFamily: fonts.semibold, fontSize: 22, fontVariant: ['tabular-nums'] },
   field: { height: 62, flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: 1, borderColor: '#333039' },
   label: { flex: 1, color: '#fff', fontFamily: fonts.semibold, fontSize: 16 },
   name: { width: '64%', color: '#fff', fontFamily: fonts.semibold, fontSize: 16, textAlign: 'right' },
-  lineup: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingVertical: 14 },
-  choice: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  ring: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    borderWidth: 2,
-    borderColor: 'transparent',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  picked: { borderColor: colors.onDarkAccent },
 });
