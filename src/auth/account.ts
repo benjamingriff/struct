@@ -1,6 +1,6 @@
 import type { Session } from '../data/planner.ts';
 
-/** What App passes to PlannerScreen and `mobilePlanner` for a signed-in account. */
+/** A signed-in account's planner connection, as App passes it to `mobilePlanner`. */
 export type Connection = Session & { baseUrl: string };
 
 export type AccountUser = { id: string; name: string | null; email: string | null };
@@ -14,7 +14,7 @@ type Progress = { pending: 'connect' | 'signOut' | null; error: AccountError | n
  * The account state for settings UI, read with `useAccount()` from `src/auth/AccountProvider.tsx`.
  *
  * - `unavailable`: this build has no API URL or Clerk key, or the host injected its own connection.
- * - `loading`: Clerk is starting. The app stays in local mode meanwhile.
+ * - `loading`: Clerk is starting. The app shows no planner meanwhile.
  * - `signedOut`: `connect()` starts Apple sign-in in the browser. Nothing local is uploaded.
  * - `signedIn`: `connection` drives the planner. `signOut()` also forgets this account's cached days.
  */
@@ -94,7 +94,7 @@ export function toAccountError(cause: unknown): AccountError {
 
 type KeyStore = { getAllKeys: () => Promise<string[]>; multiRemove: (keys: string[]) => Promise<void> };
 
-/** Removes the days `mobilePlanner` cached for one account on one server, leaving local profiles and other accounts alone. */
+/** Removes the days `mobilePlanner` cached for one account on one server, leaving the personal planner, old demo keys and other accounts alone. */
 export async function forgetAccount(storage: KeyStore, baseUrl: string, userId: string) {
   const keys = (await storage.getAllKeys()).filter((key) => {
     try {

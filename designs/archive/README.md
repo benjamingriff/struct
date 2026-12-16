@@ -1,5 +1,13 @@
 # Struct design history
 
+## Personal planner settings
+
+We chose [A · Quick settings](../personal-planner/A.png): the top-left person icon opens a short panel over Day with wake-up, bedtime, reusable chunks and the optional account. The other two options were [B · Full page](../personal-planner/B.png) and [C · Expanded sheet](../personal-planner/C.png). Open the [self-contained prototype](../personal-planner/index.html) offline to click through every subflow. Its sign-in is simulated.
+
+The implemented settings in Expo Web at 393 × 852, using the local fixture API and the fixture account `user_alex`:
+
+[Settings](settings/root.png) · [Bedtime check](settings/bedtime.png) · [Chunks](settings/chunks.png) · [Edit chunk](settings/chunk.png) · [Sign-in unavailable](settings/unavailable.png) · [Signed out](settings/signed-out.png) · [Connected](settings/connected.png) · [Copy preview](settings/copy.png) · [Copied](settings/copied.png) · [Agent](settings/agent.png)
+
 ## Day progress concepts
 
 We chose [A · Current task](../day-black/A-task.png). Day keeps Planning's layout and shows elapsed time under the current task or free interval. The other two options explore a whole-day bar.

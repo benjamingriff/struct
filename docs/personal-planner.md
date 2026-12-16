@@ -1,6 +1,6 @@
 # Personal planner storage
 
-`personalPlanner(storage)` in `src/data/days.ts` is the single on-device planner. Pass `Storage` from `expo-sqlite/kv-store`, or any `{ getItem, setItem }` with the same updater semantics in tests. It has the same `day`, `saveDay`, `cachedDay`, `chunks`, `preferences`, `savePreferences`, `saveChunk` and `deleteChunk` methods as `mobilePlanner`, so the UI can switch between them. It is not wired into the app yet.
+`personalPlanner(storage)` in `src/data/days.ts` is the single on-device planner. Pass `Storage` from `expo-sqlite/kv-store`, or any `{ getItem, setItem }` with the same updater semantics in tests. It has the same `day`, `saveDay`, `cachedDay`, `chunks`, `preferences`, `savePreferences`, `saveChunk` and `deleteChunk` methods as `mobilePlanner`, so the UI can switch between them. App uses it whenever no account is signed in and no connection is injected, and settings edit its wake, bed and chunks.
 
 - **Days** start empty at revision 0 with the current wake and bed preferences. Saving follows the API: send the revision you read, get the next one back, or a `PlannerError` with status 409 if the stored day moved on. A saved day keeps its own wake and bed when preferences change later.
 - **Preferences** default to 06:30 and 22:30 until saved.
@@ -8,4 +8,4 @@
 - **`cachedDay`** always returns null. The store is the source of truth.
 - **`saved()`** returns only what the person saved: `{ preferences, chunks, days }`. `preferences` and `chunks` are null while still on the defaults. `days` lists every saved day by date. Use it to offer an opt-in copy into a signed-in account with `importable` and `POST /import`, which never overwrites account data. See [import.md](import.md).
 
-Keys are JSON arrays starting with `"personal"`: `["personal","day",date]`, `["personal","days"]` (the sorted index of saved dates), `["personal","preferences"]` and `["personal","chunks"]`. The Ada and Rory demo profiles use `["local",person,date]` and are never read or written. Corrupt stored values throw instead of being replaced.
+Keys are JSON arrays starting with `"personal"`: `["personal","day",date]`, `["personal","days"]` (the sorted index of saved dates), `["personal","preferences"]` and `["personal","chunks"]`. The retired Ada and Rory demo profiles used `["local",person,date]`. The app no longer shows them, and their keys are never read, written or removed. Corrupt stored values throw instead of being replaced.

@@ -59,11 +59,11 @@ Once Apple emails that the build is processed, check it is listed in the Interna
 
 ## Build-time settings
 
-The app reads no environment variables yet. When it does, `EXPO_PUBLIC_API_URL` and `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY` go in the EAS `production` environment, which the build profile already uses. Local `.env*.local` files are never uploaded. Both values end up inside the app, so plain text visibility is fine:
+Sign-in reads `EXPO_PUBLIC_API_URL` and `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY` at build time (see [mobile-auth.md](mobile-auth.md)). Set them in the EAS `production` environment, which the build profile already uses. Local `.env*.local` files are never uploaded. Both values end up inside the app, so plain text visibility is fine:
 
 ```sh
 npx eas-cli@latest env:set --name EXPO_PUBLIC_API_URL --value https://<api> --environment production --visibility plaintext
 npx eas-cli@latest env:set --name EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY --value pk_live_... --environment production --visibility plaintext
 ```
 
-Leave them unset and the app keeps its plan on the device.
+Leave them unset and the app keeps its plan on the device, and settings show sign-in as unavailable.

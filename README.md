@@ -15,7 +15,13 @@ Built with Expo (React Native, TypeScript). No Mac is needed to develop, test on
    If your phone and computer are not on the same network, use `npx expo start --tunnel`.
 3. Scan the QR code with the iPhone Camera app. It opens in Expo Go and reloads when code changes.
 
-The standalone app stores two local profiles in SQLite. Tap the initials to switch. Ada starts with a sample on the first launch date. Rory starts empty.
+The app keeps one personal planner on the device in SQLite and needs no account or credentials. Tap the person icon at the top left for settings:
+
+- **Wake up** and **Bedtime** set the bounds for days you haven't saved yet. Saved days keep their own times.
+- **Reusable chunks** lists the templates Planning offers under Add block. Add, rename, change the icon or length, or delete them. Scheduled blocks keep their own details.
+- **Connect account** is optional and only works in a build configured for sign-in. See [Accounts](#accounts).
+
+In Day and Planning:
 
 - Tick a task in Day, including tasks under Earlier. Time passing never completes it.
 - In Planning, open Earlier and choose Later on an unfinished flexible task. Review the next available time before applying. Undo restores the schedule and keeps your ticks.
@@ -61,7 +67,7 @@ Types and strict schemas live in `src/domain/planner.ts`. A Plan contains `{ dat
 
 For a clean offline test after restarting the disposable server, pass a fresh test cache as the third argument to `mobilePlanner`. The default SQLite cache keeps the highest revision for each day, which can outlive a reset of the local fixtures.
 
-Pass a signed-in `connection` prop with `{ baseUrl, userId, getToken }` to App to use the mobile adapter instead of local profiles. The host provides the session and a stable callback that always returns the current token. No sign-in or credentials ship with the app. Cached days are read-only when offline. A failed or conflicting save requires reloading before editing again. Run `npm run verify` and `npm run test:db` to check the app, auth, service, HTTP round trips and conflict handling.
+Pass a signed-in `connection` prop with `{ baseUrl, userId, getToken }` to App to use the mobile adapter instead of the personal planner. The host provides the session and a stable callback that always returns the current token. No sign-in or credentials ship with the app. Cached days are read-only when offline. A failed or conflicting save requires reloading before editing again. Run `npm run verify` and `npm run test:db` to check the app, auth, service, HTTP round trips and conflict handling.
 
 ## Local planner MCP
 
@@ -97,20 +103,21 @@ Resolve “tomorrow” in the person's local calendar and send YYYY-MM-DD. Use w
 ## Layout
 
 - `src/domain/` contains plain TypeScript for Day state (`day.ts`), schedule validation and Later (`schedule.ts`) and timeline layout (`timeline.ts`).
-- `src/ui/`: the Day and Planning screens, which share the timeline rows in `rows.tsx`.
+- `src/ui/`: the Day and Planning screens, which share the timeline rows in `rows.tsx`, and settings in `Settings.tsx`.
 - [Design archive](designs/archive/README.md) includes screenshots of Day and Planning, earlier designs and interactive prototypes.
 
-## Releasing without a Mac
+## Accounts
 
-Expo's cloud build service (EAS) builds and signs the iOS app on its own Macs, using your Apple Developer account.
+A build compiled with `EXPO_PUBLIC_API_URL` and `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY` offers Continue with Apple in settings. Without both, sign-in shows as unavailable and everything stays on the device. Signed in, the app shows the account's planner, and settings edit the account's wake, bed and chunks. The device's own planner is kept separately and comes back after sign-out.
 
-1. `npx eas-cli@latest login` (free Expo account).
-2. `npx eas-cli@latest build:configure` to create `eas.json`, and set `ios.bundleIdentifier` in `app.json`.
-3. `npx eas-cli@latest build -p ios --profile production`. Sign in to Apple when asked and let EAS create the certificates and provisioning profile.
-4. `npx eas-cli@latest submit -p ios` uploads the build to App Store Connect.
-5. In App Store Connect, add yourself (and Jess) to an internal TestFlight group, then install from the TestFlight app.
+- **Copy from this iPhone** previews saved wake and bed, the saved chunk library and days from today on, then copies exactly that on confirm. Anything the account already has is skipped. Nothing uploads automatically. See [docs/import.md](docs/import.md).
+- **Connect an agent** copies the account's MCP address, the API URL plus `/mcp`. See [docs/mcp.md](docs/mcp.md).
 
-Internal TestFlight builds need no App Review. `eas update` can later push JavaScript-only changes to installed builds without a new binary.
+Apple sign-in needs a signed build with the `struct` URL scheme. Expo Go and the web can't complete it. Details are in [docs/mobile-auth.md](docs/mobile-auth.md).
+
+## Releasing
+
+Releases go to TestFlight through EAS, from Linux. [docs/ios.md](docs/ios.md) covers the one-time Apple setup, the build command and the build-time settings for sign-in.
 
 ## Timers and alerts
 

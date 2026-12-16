@@ -7,7 +7,7 @@ import { Chevron, ChunkGlyph, Moon, Sun, Tick } from './icons.tsx';
 // Building blocks of the black timeline shared by Day and Planning: a time column,
 // an icon rail, then the row's content and a 24pt trailing slot.
 
-export function ChunkIconCircle({ block, size = 28 }: { block: Block; size?: number }) {
+export function ChunkIconCircle({ block, size = 28 }: { block: Pick<Block, 'icon'>; size?: number }) {
   const tint = chunkTint[block.icon];
   return (
     <View style={[s.icon, { backgroundColor: tint.bg, width: size, height: size, borderRadius: size / 2 }]}>

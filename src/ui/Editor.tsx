@@ -3,7 +3,7 @@ import { type GestureResponderEvent, Pressable, StyleSheet, Text, TextInput, Vie
 import { interval, propose, reorder, type Proposal } from '../domain/edit.ts';
 import { plan, type Plan, type Chunk } from '../domain/planner.ts';
 import { firstFree, locked, moveLater } from '../domain/schedule.ts';
-import { formatClock, formatDuration } from '../domain/time.ts';
+import { formatClock, formatDuration, parseClock } from '../domain/time.ts';
 import type { Block } from '../domain/types.ts';
 import { Sheet } from './Sheet.tsx';
 import { ChunkGlyph, Plus, Tick } from './icons.tsx';
@@ -109,11 +109,6 @@ export function Editor({ day, now, start, chunks, save, close }: Props) {
   );
 }
 
-function parseStart(text: string) {
-  const match = /^(\d{1,2}):?([0-5]\d)$/.exec(text);
-  return match && Number(match[1]) < 24 ? Number(match[1]) * 60 + Number(match[2]) : NaN;
-}
-
 function TimeField({
   label,
   text,
@@ -213,7 +208,7 @@ function Form({ day, now, start, source, save, close, cancel }: Omit<Props, 'chu
   const [choice, setChoice] = useState<Block[] | null>(null);
   const clear = source.timing === 'clear',
     adding = start.kind === 'add';
-  const at = parseStart(time);
+  const at = parseClock(time);
   const duration = /^\d{1,4}$/.test(length) ? Number(length) : NaN;
   const draft: Block = {
     ...source,

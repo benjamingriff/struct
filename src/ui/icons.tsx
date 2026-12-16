@@ -128,3 +128,19 @@ export function Lock({ color, open = false }: P & { open?: boolean }) {
     </Svg>
   );
 }
+
+/** 24pt line symbols from the settings design: the account, the chunk library, the cloud copy and a row's chevron. */
+const symbols = {
+  person: 'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M4 21v-2a8 6 0 0 1 16 0v2',
+  library: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
+  cloud: 'M6 18a5 5 0 0 1-.5-10 7 7 0 0 1 13 2A4 4 0 0 1 18 18z',
+  next: 'M9 5l7 7-7 7',
+} as const;
+
+export function LineIcon({ name, color, size = 20 }: P & { name: keyof typeof symbols }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d={symbols[name]} fill="none" stroke={color} strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" />
+    </Svg>
+  );
+}
