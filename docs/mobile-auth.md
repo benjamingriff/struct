@@ -25,7 +25,7 @@ If either is missing or malformed, the account is `unavailable` and the app stay
 | `signedIn` | `user { id, name, email }`, `connection`, `signOut()`, `pending`, `error` |
 
 - `connect()` runs Clerk's browser Apple flow (`useSSO`, `oauth_apple`). Closing the browser is not an error. It never uploads local data.
-- `signOut()` ends the Clerk session, then removes that account's cached days from SQLite. The personal planner, demo profiles and other accounts are kept.
+- `signOut()` ends the Clerk session, then removes that account's cached days from SQLite. The personal planner, demo profiles and other accounts are kept. A request already in flight when sign-out starts can still cache its day under the signed-out account. No other account can read it.
 - `pending` is `'connect'`, `'signOut'` or null. A second call while one is pending does nothing.
 - `error` is null, `{ code: 'missing_requirements', fields }` when Clerk needs more sign-up details, or `{ code: 'failed', cause }`. Starting a new action clears it.
 
