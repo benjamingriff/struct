@@ -49,10 +49,10 @@ From an up-to-date `main` with `npm run verify` passing:
 npx eas-cli@latest build --platform ios --profile production --auto-submit
 ```
 
-This uses one of the free plan's monthly iOS builds. Expect the queue, about 20 minutes of building, then Apple's processing. If the build finishes but the upload fails, submit that build again rather than rebuilding:
+This uses one of the free plan's monthly iOS builds. Expect the queue, about 20 minutes of building, then Apple's processing. If the build finishes but the upload fails, submit that build again by its ID (shown in the build log and on expo.dev) rather than rebuilding:
 
 ```sh
-npx eas-cli@latest submit --platform ios --profile production --latest
+npx eas-cli@latest submit --platform ios --profile production --id <build id>
 ```
 
 Once Apple emails that the build is processed, check it is listed in the Internal Testing group. If not, use Add Builds there. Install TestFlight on the iPhone and accept the invite. Internal builds need no App Review. TestFlight builds expire after 90 days.
