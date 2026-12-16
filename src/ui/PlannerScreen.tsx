@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { PanResponder, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { loadDay, type Planner, type Snapshot } from '../data/days.ts';
 import { PlannerError } from '../data/planner.ts';
@@ -10,6 +10,7 @@ import { useDay } from './useDay.ts';
 import { DayScreen } from './DayScreen.tsx';
 import { Planning } from './Planning.tsx';
 import { Chevron, Lock, Person } from './icons.tsx';
+import { claimsSwipe, swipeStep } from './swipe.ts';
 import { colors, fonts } from './theme.ts';
 
 type Props = {
@@ -151,17 +152,25 @@ function SelectedDay({ planner, date, now, tomorrow, planning, toggle, navigate,
       ) : null}
     </View>
   );
+  // Swipes follow the arrows: no earlier than today, and nothing while a save is pending (the header is off
+  // then too). Unlike the arrows they also stay off in preview, so a stray swipe can't throw it away.
+  const swipe = useDaySwipe((step) => (step > 0 || now < 0) && navigate(step), !busy && !preview);
+  const swipeable = (screen: ReactNode) => (
+    <View style={s.swipe} {...swipe}>
+      {screen}
+    </View>
+  );
   if (!planner)
-    return (
+    return swipeable(
       <View style={s.empty}>
         {header('#FFFFFF')}
         <Text style={[s.notice, { color: colors.muted }]}>Starting your account…</Text>
-      </View>
+      </View>,
     );
-  if (!day) return <View style={s.empty}>{header('#FFFFFF')}</View>;
+  if (!day) return swipeable(<View style={s.empty}>{header('#FFFFFF')}</View>);
   const emptyLabel = tomorrow ? 'Tomorrow is clear' : 'Nothing planned';
   if (planning)
-    return (
+    return swipeable(
       <Planning
         chunks={planner.chunks}
         header={header('#FFFFFF')}
@@ -171,9 +180,9 @@ function SelectedDay({ planner, date, now, tomorrow, planning, toggle, navigate,
         readOnly={readOnly}
         save={save}
         undo={history.length ? () => save(history[history.length - 1], 'undo') : undefined}
-      />
+      />,
     );
-  return (
+  return swipeable(
     <DayScreen
       header={header('#FFFFFF')}
       plan={{ ...day, date, blocks: preview?.blocks ?? day.blocks }}
@@ -187,12 +196,40 @@ function SelectedDay({ planner, date, now, tomorrow, planning, toggle, navigate,
         else void save(tick(day.blocks, id), 'tick');
       }}
       readOnly={readOnly && !preview}
-    />
+    />,
   );
+}
+
+/**
+ * Touch handlers for a day's screen: swipe left for the next day, right for the previous. Takes over only a
+ * clear sideways move, so taps, vertical scrolls and the reorder grip (which won't give up its touch) keep
+ * working, and a vertical scroll that starts mid-swipe cancels it. Sheets are modals, outside these handlers.
+ */
+function useDaySwipe(navigate: (step: -1 | 1) => void, enabled: boolean) {
+  // Handlers are made once so a re-render mid-swipe keeps its gesture; they read the latest props here.
+  const latest = useRef({ navigate, enabled });
+  useEffect(() => {
+    latest.current = { navigate, enabled };
+  });
+  // The handlers read `latest` only during a touch, never while rendering.
+  // eslint-disable-next-line react-hooks/refs
+  const [responder] = useState(() =>
+    PanResponder.create({
+      onMoveShouldSetPanResponderCapture: (_, g) => latest.current.enabled && claimsSwipe(g.dx, g.dy),
+      onPanResponderTerminationRequest: () => true,
+      onPanResponderRelease: (_, g) => {
+        const step = swipeStep(g.dx, g.dy, g.vx);
+        if (step && latest.current.enabled) latest.current.navigate(step);
+      },
+    }),
+  );
+  return responder.panHandlers;
 }
 
 const s = StyleSheet.create({
   empty: { flex: 1, backgroundColor: '#000' },
+  // Browsers keep vertical panning, and sideways moves reach the swipe handlers.
+  swipe: { flex: 1, ...(Platform.OS === 'web' ? { touchAction: 'pan-y' } : {}) },
   header: { paddingHorizontal: 16, paddingBottom: 8 },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   mode: { flexDirection: 'row', alignItems: 'center', gap: 6 },
