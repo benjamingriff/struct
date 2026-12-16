@@ -26,7 +26,7 @@ None of these start a build or use Apple credentials. The upload skips gitignore
 
 ## One-time Apple setup
 
-These steps need your Apple Developer sign-in, so run them yourself. The Expo account already holds a distribution certificate for team `9T7A67LLZ6` (valid to November 2027) and an Admin App Store Connect API key, `[Expo] EAS Submit 4Op_0MkSby`, made for feedr. struct reuses both. It has no iOS credentials of its own yet.
+These steps need your Apple Developer sign-in, so run them yourself. The Expo account already holds the Apple team's distribution certificate (valid to November 2027) and an Admin App Store Connect API key, both made for feedr. struct reuses both. It has no iOS credentials of its own yet.
 
 1. Register the bundle ID and create the provisioning profile:
    ```sh
