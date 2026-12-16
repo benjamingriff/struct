@@ -11,6 +11,8 @@ struct ships to iPhone through TestFlight. EAS builds and signs the app on Expo'
 | Export compliance | No non-exempt encryption | `app.json` `ios.config.usesNonExemptEncryption: false` |
 | Build number | Kept by EAS, +1 per build | `eas.json` `appVersionSource: remote`, `autoIncrement` |
 | Build profile | `production`: App Store signing, EAS `production` environment, Node 24.22.0 | `eas.json` |
+| Staging build profile | `testflight`: `production` with the EAS `preview` environment, so the app talks to staging | `eas.json` |
+| Submit profiles | `production` and `testflight`, both to App Store Connect app `6848196432` | `eas.json` |
 
 The marketing version is `version` in `app.json`. Raise it by hand when a release should show a new number in TestFlight.
 
@@ -19,6 +21,7 @@ The marketing version is `version` in `app.json`. Raise it by hand when a releas
 ```sh
 npm run export:ios                                                # JS bundle into dist/, no signing or upload
 npx eas-cli@latest config --platform ios --profile production     # resolved app.json and build profile
+npx eas-cli@latest config --platform ios --profile testflight     # same for the staging build
 npx eas-cli@latest build:inspect -p ios -s archive -o /tmp/struct-archive --force   # files a build would upload
 ```
 
@@ -43,27 +46,29 @@ These steps need your Apple Developer sign-in, so run them yourself. Re-running 
 
 ## Release to TestFlight
 
-From an up-to-date `main` with `npm run verify` passing:
+From an up-to-date `main` with `npm run verify` passing, build against staging:
 
 ```sh
-npx eas-cli@latest build --platform ios --profile production --auto-submit
+npx eas-cli@latest build --platform ios --profile testflight --auto-submit
 ```
+
+`--auto-submit` picks the submit profile with the same name as the build profile, so this uploads with `submit.testflight`. Use `--profile production` instead for a build against the production API. Both profiles share the bundle ID, signing and the remote build number, so both upload to the same TestFlight app with increasing build numbers.
 
 This uses one of the free plan's monthly iOS builds. Expect the queue, about 20 minutes of building, then Apple's processing. If the build finishes but the upload fails, submit that build again by its ID (shown in the build log and on expo.dev) rather than rebuilding:
 
 ```sh
-npx eas-cli@latest submit --platform ios --profile production --id <build id>
+npx eas-cli@latest submit --platform ios --profile testflight --id <build id>
 ```
 
 Once Apple emails that the build is processed, check it is listed in the Internal Testing group. If not, use Add Builds there. Install TestFlight on the iPhone and accept the invite. Internal builds need no App Review. TestFlight builds expire after 90 days.
 
 ## Build-time settings
 
-Sign-in reads `EXPO_PUBLIC_API_URL` and `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY` at build time (see [mobile-auth.md](mobile-auth.md)). Set them in the EAS `production` environment, which the build profile already uses. Local `.env*.local` files are never uploaded. Both values end up inside the app, so plain text visibility is fine:
+Sign-in reads `EXPO_PUBLIC_API_URL` and `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY` at build time (see [mobile-auth.md](mobile-auth.md)). Set them in the EAS environment the build profile uses: `preview` for `testflight` (staging values), `production` for `production`. Local `.env*.local` files are never uploaded. Both values end up inside the app, so plain text visibility is fine:
 
 ```sh
-npx eas-cli@latest env:set --name EXPO_PUBLIC_API_URL --value https://<api> --environment production --visibility plaintext
-npx eas-cli@latest env:set --name EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY --value pk_live_... --environment production --visibility plaintext
+npx eas-cli@latest env:set --name EXPO_PUBLIC_API_URL --value https://<staging api> --environment preview --visibility plaintext
+npx eas-cli@latest env:set --name EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY --value pk_... --environment preview --visibility plaintext
 ```
 
 Leave them unset and the app keeps its plan on the device, and settings show sign-in as unavailable.
