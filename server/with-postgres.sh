@@ -11,6 +11,6 @@ done
 address=$(docker port "$db" 5432/tcp)
 export PLANNER_DATABASE_URL="postgres://postgres:$password@$address/postgres"
 # Apply migrations with the same runner as a deploy, then the local fixtures.
-DATABASE_URL="$PLANNER_DATABASE_URL" node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON server/main.ts migrate
+DATABASE_URL="$PLANNER_DATABASE_URL" node --experimental-strip-types --disable-warning=MODULE_TYPELESS_PACKAGE_JSON server/main.ts migrate
 docker exec -i "$db" psql -X -q -v ON_ERROR_STOP=1 -U postgres < server/seed.sql
 "$@"

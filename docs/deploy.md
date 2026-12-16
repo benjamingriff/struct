@@ -20,7 +20,7 @@ The script refuses local changes or any commit other than `origin/main`. It uplo
 1. builds the image,
 2. runs migrations in a separate container (`node server/main.ts migrate`), and stops the deploy if they fail,
 3. starts `node server/main.ts serve` and moves traffic over once `GET /health` returns 200,
-4. sends SIGTERM to the previous deployment. It finishes open requests before exiting.
+4. sends SIGTERM to the previous deployment, which has 30 seconds to finish open requests before Railway stops it.
 
 To roll back, check out the earlier `main` commit and run `railway up` with the same flags, or use **Redeploy** on an earlier deployment in the dashboard. Rolling back never reverses a migration.
 

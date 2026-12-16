@@ -34,6 +34,7 @@ configure() {
     "healthcheckTimeout": 60,
     "restartPolicyType": "ON_FAILURE",
     "restartPolicyMaxRetries": 5,
+    "drainingSeconds": 30,
     "multiRegionConfig": { "europe-west4-drams3a": { "numReplicas": 1 } }
   }'
   railway api 'mutation($service: String!, $environment: String!, $input: ServiceInstanceUpdateInput!) {
@@ -84,7 +85,7 @@ deploy() {
 
   railway up "${target[@]}" --service "$SERVICE" --ci --message "main $sha"
   local deployment status
-  for attempt in {1..60}; do
+  for attempt in {1..120}; do
     deployment=$(railway deployment list "${target[@]}" --service "$SERVICE" --limit 1 --json)
     status=$(node -e 'const [d] = JSON.parse(process.argv[1]); console.log(d?.status ?? "")' "$deployment")
     case $status in

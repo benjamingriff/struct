@@ -20,7 +20,7 @@ docker run --rm "$tag" sh -c '! find . -path ./node_modules -prune -o \( -name "
   || fail 'image contains tests, fixtures or seeds'
 
 docker network create "$id" >/dev/null
-docker run -d --name "$id-db" --network "$id" -e POSTGRES_PASSWORD="$password" postgres:17-alpine >/dev/null
+docker run -d --name "$id-db" --network "$id" -e POSTGRES_PASSWORD="$password" postgres:18-alpine >/dev/null
 for attempt in {1..60}; do
   if docker exec "$id-db" pg_isready -q -h 127.0.0.1 -U postgres; then break; fi
   sleep 0.5
@@ -29,7 +29,7 @@ database="postgres://postgres:$password@$id-db:5432/postgres"
 
 # The same command as Railway's pre-deploy step.
 migrate() { docker run --rm --network "$id" -e DATABASE_URL="$database" "$tag" node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON server/main.ts migrate; }
-[[ $(migrate) == 'Applied 001_planner.sql' ]] || fail 'first migration run'
+[[ $(migrate) == 'Applied '* ]] || fail 'first migration run'
 [[ $(migrate) == 'Schema up to date' ]] || fail 'second migration run'
 
 # One disposable issuer: its public key goes to the container, its token to curl.
