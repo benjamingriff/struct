@@ -72,7 +72,7 @@ A TestFlight build checks the `testflight` channel when it launches. It starts o
 npx eas-cli@latest update --platform ios --channel testflight --environment preview --message "<what changed>"
 ```
 
-An update only reaches builds with the same runtime version. That version is a fingerprint of everything native: packages with native code, `app.json` (including `version`) and the `package.json` scripts. Change any of those and the update gets a runtime version no installed build has, so it reaches nobody until a new build ships. Check before publishing:
+An update only reaches builds with the same runtime version. That version is a fingerprint of everything native: packages with native code, `app.json` (except `version`), the app icon, `.gitignore` and the `package.json` scripts. Change any of those and the update gets a runtime version no installed build has, so it reaches nobody until a new build ships. Check before publishing:
 
 ```sh
 npx expo-updates runtimeversion:resolve --platform ios                # fingerprint of this checkout
@@ -83,7 +83,7 @@ EAS Build also refuses to build when its fingerprint differs from the one comput
 
 If an update breaks the app, `npx eas-cli@latest update:roll-back-to-embedded --platform ios --channel testflight` sends builds back to the code inside the binary. Building with a channel creates that channel on EAS if it does not exist yet.
 
-Building with `--profile production` logs a warning that EAS Update is disabled for the build because it has no channel. That is intended: production builds never take updates.
+Building with `--profile production` logs a warning that the build has no channel. That is intended: production builds ask EAS for updates without a channel, so they are never served `testflight` updates.
 
 ## Build-time settings
 
