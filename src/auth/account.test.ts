@@ -66,12 +66,16 @@ test('Apple connect activates a new session, ignores a closed browser and report
   const activated: string[] = [];
   const setActive = async ({ session }: { session: string }) => void activated.push(session);
   const started: string[] = [];
-  await connectApple(async ({ strategy }) => (started.push(strategy), { createdSessionId: 'sess_1', setActive }));
+  await connectApple(
+    async ({ strategy }) => (started.push(strategy), { createdSessionId: 'sess_1', authSessionResult: { type: 'success' }, setActive }),
+  );
   assert.deepEqual([started, activated], [['oauth_apple'], ['sess_1']]);
-  await connectApple(async () => ({ createdSessionId: null, setActive }));
+  const unfinished = { status: 'missing_requirements', missingFields: ['username'] };
+  await connectApple(async () => ({ createdSessionId: null, authSessionResult: { type: 'cancel' }, setActive, signUp: unfinished }));
   assert.deepEqual(activated, ['sess_1']);
   const missing = await connectApple(async () => ({
     createdSessionId: null,
+    authSessionResult: { type: 'success' },
     setActive,
     signUp: { status: 'missing_requirements', missingFields: ['username'] },
   })).catch((e: unknown) => e);

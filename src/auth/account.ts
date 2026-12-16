@@ -66,15 +66,18 @@ export function accountToken(current: () => LiveSession, userId: string) {
 
 type StartSSO = (params: { strategy: 'oauth_apple' }) => Promise<{
   createdSessionId: string | null;
+  authSessionResult: { type: string } | null;
   setActive?: (params: { session: string }) => Promise<void>;
   signUp?: { status: string | null; missingFields: string[] } | null;
 }>;
 
 /** Runs Clerk's browser Apple flow and activates the new session. Resolves quietly when the browser is closed. */
 export async function connectApple(startSSOFlow: StartSSO) {
-  const { createdSessionId, setActive, signUp } = await startSSOFlow({ strategy: 'oauth_apple' });
+  const { createdSessionId, authSessionResult, setActive, signUp } = await startSSOFlow({ strategy: 'oauth_apple' });
   if (createdSessionId && setActive) return setActive({ session: createdSessionId });
-  if (signUp?.status === 'missing_requirements') throw new MissingRequirements(signUp.missingFields);
+  // A closed browser can still return an earlier unfinished sign-up, so only a completed browser step counts.
+  if (authSessionResult?.type === 'success' && signUp?.status === 'missing_requirements')
+    throw new MissingRequirements(signUp.missingFields);
 }
 
 class MissingRequirements extends Error {

@@ -4,7 +4,7 @@ The app works locally with no account. A build can optionally connect one Clerk 
 
 ## Build configuration
 
-Both values are compiled in by Expo and are public. Set neither and the build is local-only: Clerk is never mounted.
+Both values are compiled in by Expo and are public. Set neither and the build is local-only: Clerk is never mounted. Its JavaScript is still bundled, and importing it installs Clerk's global `URL` and base64 polyfills.
 
 | Variable | Value |
 | --- | --- |
@@ -43,7 +43,7 @@ PlannerScreen is keyed by server and user, so any change of account remounts it 
 
 ## Native setup
 
-- Plugins: `expo-secure-store` (Clerk's token and offline resource caches) and `expo-web-browser`. The `@clerk/expo` plugin is not used: it only adds the native Sign in with Apple entitlement and an Android hosted-auth callback, neither needed for the browser flow.
+- Plugins: `expo-secure-store` (Clerk's token and offline resource caches, with no Face ID usage string) and `expo-web-browser`. The `@clerk/expo` plugin is not used: it only adds the native Sign in with Apple entitlement and an Android hosted-auth callback, neither needed for the browser flow.
 - Signed development and standalone builds redirect to `struct://sso-callback`, from `scheme: "struct"`. Verify sign-in on one of those. Expo Go is for local use only: it cannot verify custom scheme redirects.
 - Clerk's update-required screen is turned off, so the dashboard's minimum version setting has no visible effect.
 - Clerk's experimental resource cache is on, so Clerk can start offline from its last known state instead of staying `loading`.
