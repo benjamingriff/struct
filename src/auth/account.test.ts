@@ -81,7 +81,8 @@ test('Apple connect activates a new session, ignores a closed browser and report
 });
 
 test("forgetting an account removes only that account's cached days on that server", async () => {
-  const kv = new Map<string, string>([[JSON.stringify(['local', 'Ada', '2026-12-01']), '{}']]);
+  const kept = [JSON.stringify(['local', 'Ada', '2026-12-01']), JSON.stringify(['personal', 'day', '2026-12-01'])];
+  const kv = new Map<string, string>(kept.map((k) => [k, '{}']));
   const cache = {
     async getItem(k: string) {
       return kv.get(k) ?? null;
@@ -109,7 +110,7 @@ test("forgetting an account removes only that account's cached days on that serv
   } finally {
     globalThis.fetch = realFetch;
   }
-  assert.equal(kv.size, 4);
+  assert.equal(kv.size, 5);
   await forgetAccount(cache, 'https://api.example.com', 'user_a');
   assert.equal(
     await mobilePlanner('https://api.example.com', { userId: 'user_a', getToken: async () => null }, cache).cachedDay(day.date),
@@ -123,5 +124,6 @@ test("forgetting an account removes only that account's cached days on that serv
     await mobilePlanner('http://127.0.0.1:8787', { userId: 'user_a', getToken: async () => null }, cache).cachedDay(day.date),
     day,
   );
-  assert.equal(kv.size, 3);
+  assert.equal(kv.size, 4);
+  assert.ok(kept.every((k) => kv.has(k)));
 });

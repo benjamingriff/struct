@@ -25,7 +25,7 @@ If either is missing or malformed, the account is `unavailable` and the app stay
 | `signedIn` | `user { id, name, email }`, `connection`, `signOut()`, `pending`, `error` |
 
 - `connect()` runs Clerk's browser Apple flow (`useSSO`, `oauth_apple`). Closing the browser is not an error. It never uploads local data.
-- `signOut()` ends the Clerk session, then removes that account's cached days from SQLite. Local profiles and other accounts are kept.
+- `signOut()` ends the Clerk session, then removes that account's cached days from SQLite. The personal planner, demo profiles and other accounts are kept.
 - `pending` is `'connect'`, `'signOut'` or null. A second call while one is pending does nothing.
 - `error` is null, `{ code: 'missing_requirements', fields }` when Clerk needs more sign-up details, or `{ code: 'failed', cause }`. Starting a new action clears it.
 
@@ -44,7 +44,7 @@ PlannerScreen is keyed by server and user, so any change of account remounts it 
 ## Native setup
 
 - Plugins: `expo-secure-store` (Clerk's token and offline resource caches) and `expo-web-browser`. The `@clerk/expo` plugin is not used: it only adds the native Sign in with Apple entitlement and an Android hosted-auth callback, neither needed for the browser flow.
-- Standalone builds redirect to `struct://sso-callback`, from `scheme: "struct"`. Expo Go redirects to an `exp://…/--/sso-callback` URL, which must be allowed in Clerk to sign in from Expo Go.
+- Signed development and standalone builds redirect to `struct://sso-callback`, from `scheme: "struct"`. Verify sign-in on one of those. Expo Go is for local use only: it cannot verify custom scheme redirects.
 - Clerk's update-required screen is turned off, so the dashboard's minimum version setting has no visible effect.
 - Clerk's experimental resource cache is on, so Clerk can start offline from its last known state instead of staying `loading`.
 
