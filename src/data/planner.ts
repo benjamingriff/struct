@@ -1,5 +1,6 @@
 import type { SQLiteStorage } from 'expo-sqlite/kv-store';
 import { chunk, chunkId, localDate, plan, preferences, type Chunk, type Plan, type Preferences } from '../domain/planner.ts';
+import { importResult, localImport, type LocalImport } from '../domain/transfer.ts';
 
 export type Session = { userId: string; getToken: () => Promise<string | null> };
 export type Cache = Pick<SQLiteStorage, 'getItem' | 'setItem'>;
@@ -77,6 +78,10 @@ export function mobilePlanner(baseUrl: string, { userId, getToken }: Session, ca
     },
     async deleteChunk(id: string) {
       await request('/chunks/' + chunkId.parse(id), 'DELETE');
+    },
+    /** Insert-only copy into this account. Safe to retry: anything already there is reported as skipped. */
+    async importLocal(value: LocalImport) {
+      return importResult.parse(await request('/import', 'POST', localImport.parse(value)));
     },
   };
 }

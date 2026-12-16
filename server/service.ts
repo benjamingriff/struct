@@ -1,5 +1,6 @@
 import type { Sql } from 'postgres';
 import { chunk, chunkId, localDate, plan, preferences, type Plan } from '../src/domain/planner.ts';
+import { localImport } from '../src/domain/transfer.ts';
 import { DEFAULT_BED, DEFAULT_WAKE } from '../src/domain/sample.ts';
 import { plannerStore } from './store.ts';
 
@@ -32,5 +33,6 @@ export function plannerService(sql: Sql, subject: string) {
       return (await store.day(date)) ?? { date, revision: 0, ...(await getPreferences()), blocks: [] };
     },
     saveDay: (input: unknown) => store.saveDay(plan.parse(input)),
+    importLocal: (input: unknown) => store.importLocal(localImport.parse(input)),
   };
 }
