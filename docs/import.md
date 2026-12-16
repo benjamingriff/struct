@@ -15,7 +15,7 @@ const result = await remote.importLocal(copy); // after the person confirms
 - Send exactly the value that was previewed, to the account it was previewed for. Discard it if the account or local date changes.
 - `today` is the device's local date as `YYYY-MM-DD`. Days before it stay on the device. Today and later saved days are sent as new days (revision 0).
 - `preferences` and `chunks` are sent only when saved. Null means still on the defaults and nothing is sent. A saved library is sent whole, which can include starter chunks after any edit, so the preview should show the real counts.
-- Errors throw `PlannerError`: 401 for a missing or invalid session, 403 if the session changed to another account, 400 for an invalid request.
+- Errors throw `PlannerError`: 401 for a missing or invalid session, 403 if the session changed to another account, 400 for an invalid request, 413 over the 5 MiB body limit. More than 1000 chunks or days fails validation before sending.
 
 ## Result
 
