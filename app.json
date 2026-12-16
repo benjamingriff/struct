@@ -28,6 +28,12 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": ["expo-sqlite", ["expo-secure-store", { "faceIDPermission": false }], "expo-web-browser"],
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/95babc1d-9837-4fd8-bd82-83e17d5eb13e"
+    },
     "extra": {
       "eas": {
         "projectId": "95babc1d-9837-4fd8-bd82-83e17d5eb13e"

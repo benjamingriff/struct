@@ -13,6 +13,8 @@ struct ships to iPhone through TestFlight. EAS builds and signs the app on Expo'
 | Build profile | `production`: App Store signing, EAS `production` environment, Node 24.22.0 | `eas.json` |
 | Staging build profile | `testflight`: `production` with the EAS `preview` environment, so the app talks to staging | `eas.json` |
 | Submit profiles | `production` and `testflight`, both to App Store Connect app `6848196432` | `eas.json` |
+| Over-the-air updates | `expo-updates` from EAS Update, runtime version from the native fingerprint | `app.json` `updates.url`, `runtimeVersion` |
+| Update channel | `testflight` builds only. `production` builds have no channel, so they never take an update | `eas.json` `build.testflight.channel` |
 
 The marketing version is `version` in `app.json`. Raise it by hand when a release should show a new number in TestFlight.
 
@@ -62,9 +64,30 @@ npx eas-cli@latest submit --platform ios --profile testflight --id <build id>
 
 Once Apple emails that the build is processed, check it is listed in the Internal Testing group. If not, use Add Builds there. Install TestFlight on the iPhone and accept the invite. Internal builds need no App Review. TestFlight builds expire after 90 days.
 
+## Ship JS changes to TestFlight over the air
+
+A TestFlight build checks the `testflight` channel when it launches. It starts on the code it already has, downloads a new update in the background and runs it on the next cold start. Publish to it with the same EAS environment the build used, so the update also talks to staging:
+
+```sh
+npx eas-cli@latest update --platform ios --channel testflight --environment preview --message "<what changed>"
+```
+
+An update only reaches builds with the same runtime version. That version is a fingerprint of everything native: packages with native code, `app.json` (including `version`) and the `package.json` scripts. Change any of those and the update gets a runtime version no installed build has, so it reaches nobody until a new build ships. Check before publishing:
+
+```sh
+npx expo-updates runtimeversion:resolve --platform ios                # fingerprint of this checkout
+npx eas-cli@latest fingerprint:compare --build-id <build id>          # what differs from the installed build
+```
+
+EAS Build also refuses to build when its fingerprint differs from the one computed on your machine, so an update published from the commit a build was made from matches that build.
+
+If an update breaks the app, `npx eas-cli@latest update:roll-back-to-embedded --platform ios --channel testflight` sends builds back to the code inside the binary. Building with a channel creates that channel on EAS if it does not exist yet.
+
+Building with `--profile production` logs a warning that EAS Update is disabled for the build because it has no channel. That is intended: production builds never take updates.
+
 ## Build-time settings
 
-Sign-in reads `EXPO_PUBLIC_API_URL` and `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY` at build time (see [mobile-auth.md](mobile-auth.md)). Set them in the EAS environment the build profile uses: `preview` for `testflight` (staging values), `production` for `production`. Local `.env*.local` files are never uploaded. Both values end up inside the app, so plain text visibility is fine:
+Sign-in reads `EXPO_PUBLIC_API_URL` and `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY` at build time (see [mobile-auth.md](mobile-auth.md)). Set them in the EAS environment the build profile uses: `preview` for `testflight` (staging values), `production` for `production`. `eas update --environment` reads them from there too. Local `.env*.local` files are never uploaded. Both values end up inside the app, so plain text visibility is fine:
 
 ```sh
 npx eas-cli@latest env:set --name EXPO_PUBLIC_API_URL --value https://<staging api> --environment preview --visibility plaintext
