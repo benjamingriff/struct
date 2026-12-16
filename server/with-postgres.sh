@@ -8,9 +8,9 @@ for attempt in {1..60}; do
   if docker exec "$db" pg_isready -q -h 127.0.0.1 -U postgres; then break; fi
   sleep 0.5
 done
-for file in server/migrations/*.sql server/seed.sql; do
-  docker exec -i "$db" psql -X -v ON_ERROR_STOP=1 -U postgres < "$file"
-done
 address=$(docker port "$db" 5432/tcp)
 export PLANNER_DATABASE_URL="postgres://postgres:$password@$address/postgres"
+# Apply migrations with the same runner as a deploy, then the local fixtures.
+DATABASE_URL="$PLANNER_DATABASE_URL" node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON server/main.ts migrate
+docker exec -i "$db" psql -X -q -v ON_ERROR_STOP=1 -U postgres < server/seed.sql
 "$@"

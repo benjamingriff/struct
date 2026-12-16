@@ -1,5 +1,3 @@
-begin;
-
 create table planner_preferences (
   account_id text primary key,
   wake smallint not null,
@@ -28,5 +26,3 @@ create table planner_days (
   primary key (account_id, local_date),
   check (0 <= wake and wake < bed and bed <= 1440)
 );
-
-commit;
