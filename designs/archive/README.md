@@ -1,5 +1,13 @@
 # Struct design history
 
+## Time pickers
+
+We chose [A · Tabs](../time-picker/A.png): Start, End and Duration stay visible above one pair of snapping hour and minute wheels, with duration presets underneath. A new start keeps the duration. A new end or duration keeps the start. The other two options were [B · Rows](../time-picker/B.png) and [C · Pairs](../time-picker/C.png). Open the [self-contained prototype](../time-picker/index.html) offline to try all three.
+
+The implemented editor in Expo Web at 393 × 852, from touch drags and taps on a temporary local fixture:
+
+[Edit block](time-picker/edit.png) · [Icon choices](time-picker/icons.png) · [Add from a chunk](time-picker/add-chunk.png) · [One-off](time-picker/one-off.png) · [Kept clear](time-picker/kept-clear.png) · [End at 24:00](time-picker/end-midnight.png) · [Bedtime](time-picker/bedtime.png) · [Chunk duration](time-picker/chunk.png)
+
 ## Personal planner settings
 
 We chose [A · Quick settings](../personal-planner/A.png): the top-left person icon opens a short panel over Day with wake-up, bedtime, reusable chunks and the optional account. The other two options were [B · Full page](../personal-planner/B.png) and [C · Expanded sheet](../personal-planner/C.png). Open the [self-contained prototype](../personal-planner/index.html) offline to click through every subflow. Its sign-in is simulated.

@@ -1,13 +1,16 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { type GestureResponderEvent, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { interval, propose, reorder, type Proposal } from '../domain/edit.ts';
 import { plan, type Plan, type Chunk } from '../domain/planner.ts';
 import { firstFree, locked, moveLater } from '../domain/schedule.ts';
-import { formatClock, formatDuration, parseClock } from '../domain/time.ts';
-import type { Block } from '../domain/types.ts';
+import { fitSpan, formatClock, formatDuration, formatPaddedClock, setSpan, spanValue, type Span, type SpanField } from '../domain/time.ts';
+import type { Block, ChunkIcon } from '../domain/types.ts';
+import { IconChoices } from './IconChoices.tsx';
 import { Sheet } from './Sheet.tsx';
 import { ChunkGlyph, Plus, Tick } from './icons.tsx';
+import { ChunkIconCircle } from './rows.tsx';
 import { colors, fonts } from './theme.ts';
+import { TimeWheels } from './Wheel.tsx';
 
 export type EditorStart =
   | { kind: 'add'; at?: number }
@@ -109,97 +112,28 @@ export function Editor({ day, now, start, chunks, save, close }: Props) {
   );
 }
 
-function TimeField({
-  label,
-  text,
-  set,
-  step,
-  disabled,
-}: {
-  label: string;
-  text: string;
-  set: (value: string) => void;
-  step: (delta: number) => void;
-  disabled?: boolean;
-}) {
-  const button = (delta: number) => (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={(delta < 0 ? 'Decrease ' : 'Increase ') + label.toLowerCase()}
-      disabled={disabled}
-      onPress={() => step(delta)}
-      style={s.step}
-    >
-      <Text style={s.sign}>{delta < 0 ? '−' : '+'}</Text>
-    </Pressable>
-  );
-  return (
-    <View style={s.row}>
-      <Text style={[s.body, s.flex]}>{label}</Text>
-      <View style={[s.pair, disabled && s.disabled]}>
-        {button(-5)}
-        <TextInput
-          style={s.number}
-          accessibilityLabel={label}
-          value={text}
-          onChangeText={set}
-          editable={!disabled}
-          selectTextOnFocus
-          keyboardType="number-pad"
-          maxLength={5}
-        />
-        {button(5)}
-      </View>
-    </View>
-  );
-}
+const fields: { key: SpanField; label: string }[] = [
+  { key: 'start', label: 'Start' },
+  { key: 'end', label: 'End' },
+  { key: 'duration', label: 'Duration' },
+];
+const presets = [15, 30, 45, 60, 90];
 
-// The rail stays within this opening. Exact entry and the steppers also allow moves across it.
-function GapPosition({ day, draft, set }: { day: Plan; draft: Block; set: (time: string) => void }) {
-  const [width, setWidth] = useState(0);
-  let from = day.wake,
-    until = day.bed;
-  for (const b of day.blocks) {
-    if (b.id === draft.id) continue;
-    if (b.end <= draft.start) from = Math.max(from, b.end);
-    if (b.start >= draft.end) until = Math.min(until, b.start);
-  }
-  const last = until - (draft.end - draft.start);
-  if (last <= from) return null;
-  const change = (value: number) => set(formatClock(Math.max(from, Math.min(last, value))));
-  const position = (event: GestureResponderEvent) => {
-    if (!width) return;
-    const fraction = event.nativeEvent.locationX / width;
-    change(fraction >= 1 ? last : from + Math.round((fraction * (last - from)) / 5) * 5);
-  };
-  return (
-    <View style={s.row}>
-      <Text style={s.muted}>{formatClock(from)}</Text>
-      <View
-        style={s.track}
-        accessible
-        accessibilityRole="adjustable"
-        accessibilityLabel="Position within free time"
-        accessibilityValue={{ min: from, max: last, now: draft.start, text: formatClock(draft.start) }}
-        accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
-        onAccessibilityAction={(e) => change(draft.start + (e.nativeEvent.actionName === 'increment' ? 5 : -5))}
-        onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
-        onStartShouldSetResponder={() => true}
-        onResponderGrant={position}
-        onResponderMove={position}
-      >
-        <View pointerEvents="none" style={s.rail} />
-        <View pointerEvents="none" style={[s.thumb, { left: ((draft.start - from) / (last - from)) * width - 8 }]} />
-      </View>
-      <Text style={s.muted}>{formatClock(last)}</Text>
-    </View>
-  );
+// The exact value, even an invalid one like 25:30. Only a negative value, from an end before the start, has no reading.
+function fieldText(span: Span, field: SpanField) {
+  const value = spanValue(span, field);
+  if (value < 0) return '–';
+  return field === 'duration' ? formatDuration(value) : formatPaddedClock(value);
 }
 
 function Form({ day, now, start, source, save, close, cancel }: Omit<Props, 'chunks'> & { source: Block; cancel: () => void }) {
   const [title, setTitle] = useState(source.title);
-  const [time, setTime] = useState(formatClock(source.start));
-  const [length, setLength] = useState(String(source.end - source.start));
+  const [icon, setIcon] = useState<ChunkIcon>(source.icon);
+  const [icons, setIcons] = useState(false);
+  const [span, setSpanState] = useState<Span>({ start: source.start, end: source.end });
+  const [field, setField] = useState<SpanField>('duration');
+  // A preset or a field switch remounts the wheels, dropping any scroll still running from before.
+  const [wheels, setWheels] = useState(0);
   const [fixed, setFixed] = useState(source.timing === 'fixed');
   const [positions, setPositions] = useState(start.kind === 'positions');
   const [decision, setDecision] = useState<Proposal | null>(() =>
@@ -208,16 +142,16 @@ function Form({ day, now, start, source, save, close, cancel }: Omit<Props, 'chu
   const [choice, setChoice] = useState<Block[] | null>(null);
   const clear = source.timing === 'clear',
     adding = start.kind === 'add';
-  const at = parseClock(time);
-  const duration = /^\d{1,4}$/.test(length) ? Number(length) : NaN;
+  // The block keeps its own copy of the name and icon, so editing it never changes the chunk it came from.
   const draft: Block = {
     ...source,
     title: title.trim(),
-    start: at,
-    end: at + duration,
+    icon,
+    start: span.start,
+    end: span.end,
     timing: clear ? 'clear' : fixed ? 'fixed' : source.timing === 'fixed' ? 'flexible' : source.timing,
   };
-  const valid = Number.isInteger(at) && duration > 0 && duration <= 1440 && plan.shape.blocks.element.safeParse(draft).success;
+  const valid = span.end > span.start && plan.shape.blocks.element.safeParse(draft).success;
   const proposal = valid ? propose(day, draft) : null;
   const collision = proposal && !Array.isArray(proposal) ? proposal.reason : null;
   const back = () => {
@@ -234,7 +168,14 @@ function Form({ day, now, start, source, save, close, cancel }: Omit<Props, 'chu
     const old = new Map(day.blocks.map((b) => [b.id, b]));
     const changes = review?.filter((b) => {
       const prev = old.get(b.id);
-      return !prev || b.start !== prev.start || b.end !== prev.end || b.title !== prev.title || locked(b) !== locked(prev);
+      return (
+        !prev ||
+        b.start !== prev.start ||
+        b.end !== prev.end ||
+        b.title !== prev.title ||
+        b.icon !== prev.icon ||
+        locked(b) !== locked(prev)
+      );
     });
     return (
       <Sheet
@@ -299,33 +240,108 @@ function Form({ day, now, start, source, save, close, cancel }: Omit<Props, 'chu
     );
   }
   const changed =
-    draft.start !== source.start || draft.end !== source.end || draft.title !== source.title || fixed !== (source.timing === 'fixed');
-  const stepStart = (delta: number) =>
-    setTime(formatClock(Math.max(day.wake, Math.min(day.bed - 1, (Number.isFinite(at) ? at : source.start) + delta))));
-  const stepDuration = (delta: number) => setLength(String(Math.max(1, Math.min(1440, (duration || source.end - source.start) + delta))));
+    draft.start !== source.start ||
+    draft.end !== source.end ||
+    draft.title !== source.title ||
+    draft.icon !== source.icon ||
+    fixed !== (source.timing === 'fixed');
+  // The wheels never show a number the block doesn't have, so an end or duration they can't show is brought into range first.
+  const show = (next: SpanField) => {
+    setSpanState((now) => fitSpan(now, next));
+    setField(next);
+    setWheels((n) => n + 1);
+  };
+  const duration = span.end - span.start;
   return (
     <Sheet title={clear ? 'Keep time clear' : adding ? 'Add block' : 'Edit block'} cancel={cancel}>
       {!clear ? (
-        <TextInput
-          value={title}
-          onChangeText={setTitle}
-          placeholder="Block name"
-          placeholderTextColor="#AAA5B5"
-          accessibilityLabel="Block name"
-          style={s.input}
-          autoFocus={!title}
-          maxLength={256}
+        <View style={s.name}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={'Icon, ' + icon}
+            accessibilityHint="Shows the icon choices"
+            accessibilityState={{ expanded: icons }}
+            hitSlop={8}
+            onPress={() => setIcons(!icons)}
+          >
+            <ChunkIconCircle block={{ icon }} size={32} />
+          </Pressable>
+          <TextInput
+            value={title}
+            onChangeText={setTitle}
+            placeholder="Block name"
+            placeholderTextColor="#AAA5B5"
+            accessibilityLabel="Block name"
+            style={s.input}
+            autoFocus={!title}
+            maxLength={256}
+          />
+        </View>
+      ) : null}
+      {icons && !clear ? (
+        <IconChoices
+          value={icon}
+          choose={(next) => {
+            setIcon(next);
+            setIcons(false);
+          }}
         />
       ) : null}
-      <TimeField label="Start" text={time} set={setTime} step={stepStart} disabled={fixed} />
-      <TimeField label="Duration (min)" text={length} set={setLength} step={stepDuration} />
-      {Array.isArray(proposal) && !fixed ? <GapPosition day={day} draft={draft} set={setTime} /> : null}
-      <View style={s.row}>
-        <Text style={[s.muted, s.flex]}>Ends at</Text>
-        <Text style={s.body}>{Number.isFinite(draft.end) ? (draft.end > day.bed ? 'After bedtime' : formatClock(draft.end)) : '?'}</Text>
+      <View style={s.fields}>
+        {fields.map(({ key, label }) => {
+          const off = key === 'start' && fixed;
+          return (
+            <Pressable
+              key={key}
+              accessibilityRole="button"
+              accessibilityLabel={label + ', ' + fieldText(span, key)}
+              accessibilityState={{ selected: field === key, disabled: off }}
+              disabled={off}
+              onPress={() => show(key)}
+              style={[s.field, off && s.disabled]}
+            >
+              <Text style={[s.muted, field === key && s.on]}>{label}</Text>
+              <Text style={[s.value, field === key && s.on]}>{fieldText(span, key)}</Text>
+              {field === key ? <View style={s.underline} /> : null}
+            </Pressable>
+          );
+        })}
+      </View>
+      <TimeWheels
+        key={field + wheels}
+        value={spanValue(span, field)}
+        change={(value) => setSpanState((now) => setSpan(now, field, value))}
+        label={fields.find((f) => f.key === field)!.label}
+        maxHours={field === 'start' ? 23 : 24}
+        duration={field === 'duration'}
+      />
+      <View style={s.presets}>
+        {presets.map((n) => (
+          <Pressable
+            key={n}
+            accessibilityRole="button"
+            accessibilityLabel={'Duration ' + formatDuration(n)}
+            accessibilityState={{ selected: duration === n }}
+            onPress={() => {
+              setSpanState((now) => setSpan(now, 'duration', n));
+              show('duration');
+            }}
+            style={s.preset}
+          >
+            <Text style={[s.presetText, duration === n && s.presetOn]}>{formatDuration(n)}</Text>
+          </Pressable>
+        ))}
       </View>
       {!clear ? (
-        <Pressable accessibilityRole="checkbox" aria-checked={fixed} style={s.row} onPress={() => setFixed(!fixed)}>
+        <Pressable
+          accessibilityRole="checkbox"
+          aria-checked={fixed}
+          style={s.row}
+          onPress={() => {
+            if (!fixed && field === 'start') show('duration');
+            setFixed(!fixed);
+          }}
+        >
           <Text style={[s.body, s.flex]}>Fixed start</Text>
           <View style={s.check}>{fixed ? <Tick color={colors.onDarkAccent} /> : null}</View>
         </Pressable>
@@ -337,7 +353,7 @@ function Form({ day, now, start, source, save, close, cancel }: Omit<Props, 'chu
       ) : null}
       {collision || !valid ? (
         <Text accessibilityLiveRegion="polite" style={s.warn}>
-          {collision ?? (!title.trim() ? 'Enter a name' : 'Enter a 24-hour start and duration in minutes')}
+          {collision ?? (!title.trim() ? 'Enter a name' : span.end <= span.start ? 'End must be after start' : 'Choose another time')}
         </Text>
       ) : null}
       <Action
@@ -369,9 +385,6 @@ const s = StyleSheet.create({
     borderColor: '#38343D',
   },
   flex: { flex: 1 },
-  track: { flex: 1, marginHorizontal: 6, height: 44, justifyContent: 'center' },
-  rail: { height: 2, backgroundColor: '#62577D' },
-  thumb: { position: 'absolute', width: 16, height: 16, borderRadius: 8, backgroundColor: colors.onDarkAccent },
   primary: { backgroundColor: colors.onDarkAccent, justifyContent: 'center', borderRadius: 10, marginVertical: 12 },
   disabled: { opacity: 0.38 },
   body: { fontSize: 16, fontFamily: fonts.semibold, color: '#fff' },
@@ -380,19 +393,17 @@ const s = StyleSheet.create({
   muted: { fontFamily: fonts.medium, fontSize: 14, color: '#BDB7CA' },
   heading: { fontFamily: fonts.bold, fontSize: 17, color: '#fff', marginTop: 22, marginBottom: 8 },
   warn: { color: '#FFB69F', fontSize: 14, fontFamily: fonts.medium, marginVertical: 10 },
-  input: { fontSize: 18, fontFamily: fonts.semibold, color: '#fff', paddingVertical: 12 },
-  pair: { flexDirection: 'row', alignItems: 'center' },
-  step: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  sign: { fontSize: 22, color: colors.onDarkAccent },
-  number: {
-    width: 66,
-    fontFamily: fonts.semibold,
-    fontVariant: ['tabular-nums'],
-    color: '#fff',
-    fontSize: 16,
-    textAlign: 'center',
-    paddingVertical: 8,
-  },
+  name: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 11, borderBottomWidth: 1, borderColor: '#38343D' },
+  input: { flex: 1, fontSize: 19, fontFamily: fonts.semibold, color: '#fff', paddingVertical: 12 },
+  fields: { flexDirection: 'row', gap: 4, borderBottomWidth: 1, borderColor: '#38343D' },
+  field: { flex: 1, alignItems: 'center', gap: 6, paddingTop: 16, paddingBottom: 13 },
+  value: { fontSize: 23, fontFamily: fonts.semibold, color: '#fff', fontVariant: ['tabular-nums'], letterSpacing: -0.6 },
+  on: { color: colors.onDarkAccent },
+  underline: { position: 'absolute', left: '6%', right: '6%', bottom: -1, height: 2, backgroundColor: colors.onDarkAccent },
+  presets: { flexDirection: 'row', gap: 4, paddingBottom: 9, borderBottomWidth: 1, borderColor: '#38343D' },
+  preset: { flex: 1, height: 44, alignItems: 'center', justifyContent: 'center' },
+  presetText: { fontSize: 15, fontFamily: fonts.semibold, color: colors.onDarkAccent },
+  presetOn: { textDecorationLine: 'underline' },
   check: {
     height: 22,
     width: 22,
