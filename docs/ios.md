@@ -26,13 +26,13 @@ None of these start a build or use Apple credentials. The upload skips gitignore
 
 ## One-time Apple setup
 
-These steps need your Apple Developer sign-in, so run them yourself. The Expo account already holds the Apple team's distribution certificate (valid to November 2027) and an Admin App Store Connect API key, both made for feedr. struct reuses both. It has no iOS credentials of its own yet.
+These steps need your Apple Developer sign-in, so run them yourself. They are safe to re-run: the menu shows what is already set up.
 
 1. Register the bundle ID and create the provisioning profile:
    ```sh
    npx eas-cli@latest credentials --platform ios
    ```
-   Choose `production`, then Build Credentials, then the option that sets up everything needed to build. Sign in to Apple when asked. Pick the existing distribution certificate rather than making a new one (Apple allows three). Back in the menu choose App Store Connect, then set up an API key for EAS Submit and select the existing key.
+   Choose `production`, then Build Credentials, then the option that sets up everything needed to build. Sign in to Apple when asked. If the Expo account already has a distribution certificate for your team, EAS offers it. Using it is fine, and Apple limits how many you can have. Back in the menu choose App Store Connect, then set up an API key for EAS Submit. Choose an existing key or let EAS make one.
 2. Create the App Store Connect record at https://appstoreconnect.apple.com/apps: + → New App, platform iOS, bundle ID `com.benjamingriff.struct`, SKU `struct`. The name must be unique on the App Store and testers see it.
 3. Open App Information and copy the Apple ID (a number). Add it to `eas.json` and commit:
    ```json
@@ -66,4 +66,4 @@ npx eas-cli@latest env:set --name EXPO_PUBLIC_API_URL --value https://<api> --en
 npx eas-cli@latest env:set --name EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY --value pk_live_... --environment production --visibility plaintext
 ```
 
-Leave them unset and the app keeps its on-device profiles.
+Leave them unset and the app keeps its plan on the device.
