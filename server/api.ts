@@ -4,23 +4,62 @@ import { bodyLimit } from 'hono/body-limit';
 import type { Sql } from 'postgres';
 import { ZodError } from 'zod';
 import { plannerMcp } from './mcp.ts';
+import { mcpOAuth, verifyConnector } from './oauth.ts';
 import { plannerService } from './service.ts';
 
 type ClerkConfig = {
   jwtKey: string;
   publishableKey: string;
   secretKey: string;
+  /** Clerk's Frontend API URL. It issues both session tokens and connector OAuth tokens. */
   issuer: string;
   authorizedParties: string[];
+  /** The API's public origin, such as https://planner.example.com. Without it /mcp is off. */
+  publicUrl?: string;
 };
 
-export function plannerApi(sql: Sql, { issuer, authorizedParties, ...keys }: ClerkConfig) {
+/**
+ * The planner HTTP API. REST routes accept only Clerk session tokens from the mobile app.
+ * /mcp accepts only Clerk OAuth access tokens issued to connectors for `<publicUrl>/mcp`.
+ */
+export function plannerApi(sql: Sql, { issuer, authorizedParties, publicUrl, ...keys }: ClerkConfig) {
   const clerk = createClerkClient({ ...keys, telemetry: { disabled: true } });
+  const oauth = publicUrl ? mcpOAuth(publicUrl, issuer) : null;
   const app = new Hono<{ Variables: { planner: ReturnType<typeof plannerService> } }>();
+  const bearer = (header: string | undefined) => /^Bearer (\S+)$/i.exec(header ?? '')?.[1];
 
   app.use('*', async (c, next) => {
     c.header('Cache-Control', 'no-store');
-    const token = /^Bearer (\S+)$/i.exec(c.req.header('Authorization') ?? '')?.[1];
+    await next();
+  });
+  app.use('*', bodyLimit({ maxSize: 5 * 1024 * 1024, onError: (c) => c.json({ error: 'too_large' }, 413) }));
+  app.onError((error, c) => {
+    if (error instanceof ZodError || error instanceof SyntaxError) return c.json({ error: 'invalid_request' }, 400);
+    return c.json({ error: 'internal_error' }, 500);
+  });
+
+  if (oauth) {
+    // A connector finds this from the challenge below, then signs in with the Clerk issuer it names.
+    app.get('/.well-known/oauth-protected-resource/mcp', (c) => c.json(oauth.metadata));
+
+    app.all('/mcp', async (c) => {
+      const origin = c.req.header('Origin');
+      if (origin !== undefined && !authorizedParties.includes(origin)) return c.json({ error: 'forbidden_origin' }, 403);
+      const token = bearer(c.req.header('Authorization'));
+      const auth = token ? await verifyConnector(clerk, token, { resource: oauth.resource, issuer }) : null;
+      if (!auth?.userId) {
+        // No token gets a bare challenge. A refused token gets the reason (RFC 6750 §3.1).
+        const status = auth?.error === 'insufficient_scope' ? 403 : 401;
+        return c.json({ error: auth?.error ?? 'unauthorized' }, status, { 'WWW-Authenticate': oauth.challenge(auth?.error) });
+      }
+      if (c.req.method !== 'POST') return c.body(null, 405, { Allow: 'POST' });
+      const response = await plannerMcp(c.req.raw, plannerService(sql, auth.userId));
+      return c.newResponse(response.body, response);
+    });
+  }
+
+  app.use('*', async (c, next) => {
+    const token = bearer(c.req.header('Authorization'));
     if (!token) return c.json({ error: 'unauthorized' }, 401);
     // Forward only the bearer token. No cookie fallback, refresh or browser redirects.
     const request = new Request(c.req.url, { headers: { Authorization: 'Bearer ' + token } });
@@ -36,20 +75,6 @@ export function plannerApi(sql: Sql, { issuer, authorizedParties, ...keys }: Cle
     if (expected !== undefined && expected !== userId) return c.json({ error: 'account_changed' }, 403);
     c.set('planner', plannerService(sql, userId));
     await next();
-  });
-
-  app.use('*', bodyLimit({ maxSize: 5 * 1024 * 1024, onError: (c) => c.json({ error: 'too_large' }, 413) }));
-  app.onError((error, c) => {
-    if (error instanceof ZodError || error instanceof SyntaxError) return c.json({ error: 'invalid_request' }, 400);
-    return c.json({ error: 'internal_error' }, 500);
-  });
-
-  app.all('/mcp', async (c) => {
-    const origin = c.req.header('Origin');
-    if (origin !== undefined && !authorizedParties.includes(origin)) return c.json({ error: 'forbidden_origin' }, 403);
-    if (c.req.method !== 'POST') return c.body(null, 405, { Allow: 'POST' });
-    const response = await plannerMcp(c.req.raw, c.var.planner);
-    return c.newResponse(response.body, response);
   });
 
   app.get('/days/:date', async (c) => c.json(await c.var.planner.day(c.req.param('date'))));
