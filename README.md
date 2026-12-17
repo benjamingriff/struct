@@ -4,6 +4,8 @@ A daily time-blocking planner for iPhone. Day follows the plan. Tap Plan to unlo
 
 Built with Expo (React Native, TypeScript). No Mac is needed to develop, test on a phone, or release.
 
+[Product brief](docs/product.md) · [Roadmap](docs/roadmap.md) · [Architecture](docs/architecture.md) · [Launch checklist](docs/launch.md)
+
 ## Try it on your iPhone
 
 1. Install **Expo Go** from the App Store.
@@ -26,7 +28,7 @@ In Day and Planning:
 - Tick a task in Day, including tasks under Earlier. Time passing never completes it.
 - In Planning, open Earlier and choose Later on an unfinished flexible task. Review the next available time before applying. Undo restores the schedule and keeps your ticks.
 - In Planning, tap a free interval or Add block to schedule a reusable chunk, a one-off or protected time. Editing a copy leaves its template alone.
-- Drag a grip or use Change order. Review the recalculated times before applying. Fixed starts and protected breaks stay put. Tap a block for exact start (HHMM or H:MM), duration in minutes, or removal. Turn off Fixed start before moving a locked task.
+- Drag a grip or use Change order. Review the recalculated times before applying. Fixed starts and protected breaks stay put. Tap a block to change its name or icon, set start, end or duration with the wheels, or remove it. Turn off Fixed start before moving a locked task.
 - Long-press today's date for a time preview. Preview ticks never save. Tap Live or change dates to leave.
 - Navigate from today forward. Tap the date to return to today and reload. Nothing rolls into tomorrow automatically.
 
@@ -122,5 +124,4 @@ Releases go to TestFlight through EAS, from Linux. [docs/ios.md](docs/ios.md) co
 
 ## Timers and alerts
 
-- Scheduled local notifications (`expo-notifications`) work in Expo Go, so block reminders can be prototyped without a new build.
-- Live Activities and the Dynamic Island need native code. That means a development build (`eas build --profile development`), which also runs in the cloud. No Mac required.
+Reminders, alarms and Live Activities are planned. See [device work ahead](docs/architecture.md#device-work-ahead) for the proposed approach and build implications.
