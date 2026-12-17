@@ -32,7 +32,8 @@ const starterChunks: Chunk[] = [
 /** Only what the person actually saved. Null means still on the defaults. */
 export type SavedPersonal = { preferences: Preferences | null; chunks: Chunk[] | null; days: Plan[] };
 
-export type PersonalPlanner = Planner & { saved(): Promise<SavedPersonal> };
+/** saved() returns every saved day. With from (YYYY-MM-DD), days before it are never read. */
+export type PersonalPlanner = Planner & { saved(from?: string): Promise<SavedPersonal> };
 
 /**
  * The single on-device planner the app uses without an account, stored in the SQLite key-value store. Keys left by
@@ -87,8 +88,9 @@ export function personalPlanner(storage: Cache): PersonalPlanner {
       const target = chunkId.parse(id);
       await updateLibrary((list) => list.filter((c) => c.id !== target));
     },
-    async saved() {
-      const days = await Promise.all((await savedDates()).map((date) => read(key('day', date), plan.parse)));
+    async saved(from) {
+      const dates = (await savedDates()).filter((date) => from === undefined || date >= from);
+      const days = await Promise.all(dates.map((date) => read(key('day', date), plan.parse)));
       return {
         preferences: await read(key('preferences'), preferences.parse),
         chunks: await read(key('chunks'), chunk.array().parse),

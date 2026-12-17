@@ -7,7 +7,7 @@ After sign-in, a person can choose to copy their on-device personal planner into
 ```ts
 import { importable } from './src/data/transfer.ts';
 
-const copy = importable(await personal.saved(), today); // show its counts as the preview
+const copy = importable(await personal.saved(today), today); // show its counts as the preview
 const result = await remote.importLocal(copy); // after the person confirms
 ```
 
@@ -19,7 +19,7 @@ const result = await remote.importLocal(copy); // after the person confirms
 
 ## In the app
 
-Settings → Your account → Copy from this iPhone reads the device once with `prepareCopy` and shows the counts: wake and bed (or Not saved), chunks and days from today on. Copy to account calls `sendCopy`, which sends that exact value only if the same account is still signed in on the same local date. Otherwise nothing is sent and a fresh preview is shown. The preview lives in the per-account settings content, so signing out or switching accounts discards it. After a copy the visible day and settings reload, and the account screen summarises what was copied and what the account already had.
+Settings → Your account → Copy from this iPhone reads the device once with `prepareCopy`, which never loads days before today, and shows the counts: wake and bed (or Not saved), chunks and days from today on. Copy to account calls `sendCopy`, which sends that exact value only if the same account is still signed in on the same local date. Otherwise nothing is sent and a fresh preview is shown. The preview lives in the per-account settings content, so signing out or switching accounts discards it. After a copy the visible day and settings reload, and the account screen summarises what was copied and what the account already had.
 
 ## Result
 
