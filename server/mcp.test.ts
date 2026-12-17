@@ -59,6 +59,7 @@ test('an MCP agent plans tomorrow, respects mobile edits and stays within its ac
   const sam = await connect(sessions.oauth('user_mcp_sam', endpoint.href));
   assert.deepEqual((await agent.listTools()).tools.map((tool) => tool.name).sort(), [
     'create_chunk',
+    'edit_blocks',
     'get_day',
     'get_preferences',
     'list_chunks',
@@ -111,4 +112,67 @@ test('an MCP agent plans tomorrow, respects mobile edits and stays within its ac
   await call(agent, 'update_day', { date, revision: 4, blocks: [{ ...walk, done: true }, reserved] });
   assert.deepEqual((await phone.day(date)).blocks, [{ ...fixed, done: true }, reserved]);
   assert.deepEqual(await call(sam, 'get_day', { date }), empty);
+
+  await t.test('edit_blocks changes only the named blocks in one save', async () => {
+    const date = '2026-12-01';
+    const gym = { ...meal, id: 'gym', title: 'Gym', start: 600, end: 660, timing: 'fixed' };
+    const rest = { ...meal, id: 'rest', title: 'Rest', start: 900, end: 930, timing: 'clear' };
+    // Stored out of time order, so this also proves that edits never reorder the list.
+    const saved = plan.parse(await call(agent, 'set_day', { ...empty, date, blocks: [walk, rest, meal, gym] }));
+    const edit = (edits: unknown, revision = 1) => ({ date, revision, edits });
+
+    // Invalid alone, valid with the neighbour moved in the same save.
+    await rejects('edit_blocks', edit([{ id: 'a', end: 765 }]), /overlap/);
+    const longer = { ...saved, revision: 2, blocks: [{ ...walk, start: 765, end: 795 }, rest, { ...meal, end: 765 }, gym] };
+    const both = [
+      { id: 'a', end: 765 },
+      { id: 'b', start: 765, end: 795 },
+    ];
+    assert.deepEqual(await call(agent, 'edit_blocks', edit(both)), longer);
+    assert.deepEqual(await phone.day(date), longer);
+
+    await rejects('edit_blocks', edit([{ id: 'a', title: 'Stale' }]), /revision_conflict.*get_day/);
+    const invalid: [unknown, RegExp][] = [
+      [[], /edits/],
+      [[{ id: 'a' }], /Supply title/],
+      [[{ title: 'No ID' }], /id/],
+      [[{ id: 'a', done: 'yes' }], /done/],
+      [[{ id: 'a', icon: 'nope' }], /icon/],
+      [[{ id: 'gym', timing: 'flexible' }], /timing/],
+      [[both[0], { id: 'a', done: true }], /once/],
+      [
+        [
+          { id: 'a', done: true },
+          { id: 'missing', done: true },
+        ],
+        /unknown_block.*missing/,
+      ],
+      [
+        [
+          { id: 'a', done: true },
+          { id: 'b', end: 1441 },
+        ],
+        /within wake and bed/,
+      ],
+      [[{ id: 'gym', start: 615 }], /fixed/],
+      [[{ id: 'rest', end: 945 }], /clear/],
+      [[{ id: 'rest', done: true }], /clear/],
+    ];
+    for (const [edits, reason] of invalid) await rejects('edit_blocks', edit(edits, 2), reason);
+    assert.deepEqual(await phone.day(date), longer);
+
+    const other = await sam.callTool({ name: 'edit_blocks', arguments: edit([{ id: 'a', done: true }], 0) });
+    assert.match(JSON.stringify(other.content), /unknown_block/);
+
+    const details = [
+      { id: 'gym', title: 'Swim', icon: 'run', end: 675, done: true },
+      { id: 'rest', title: 'Nap' },
+    ];
+    const [moved, , lunch] = longer.blocks;
+    const edited = { ...longer, revision: 3, blocks: [moved, { ...rest, title: 'Nap' }, lunch, { ...gym, ...details[0] }] };
+    assert.deepEqual(await call(agent, 'edit_blocks', edit(details, 2)), edited);
+    const undone = { ...edited, revision: 4, blocks: edited.blocks.map((b) => ({ ...b, done: false })) };
+    assert.deepEqual(await call(agent, 'edit_blocks', edit([{ id: 'gym', done: false }], 3)), undone);
+    assert.deepEqual(await phone.day(date), undone);
+  });
 });

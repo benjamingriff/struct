@@ -12,12 +12,30 @@ const day = z.strictObject(plan.shape);
 const patch = day
   .partial({ wake: true, bed: true, blocks: true })
   .refine(({ wake, bed, blocks }) => wake !== undefined || bed !== undefined || blocks !== undefined, 'Supply wake, bed or blocks.');
+// Timing is left out so an edit can never unlock a block.
+const { id, title, icon, start, end, done } = plan.shape.blocks.element.shape;
+const edits = z.strictObject({
+  date: day.shape.date,
+  revision: day.shape.revision,
+  edits: z
+    .array(
+      z
+        .strictObject({ title, icon, start, end, done })
+        .partial()
+        .extend({ id })
+        .refine((edit) => Object.keys(edit).length > 1, 'Supply title, icon, start, end or done.'),
+    )
+    .min(1)
+    .refine((list) => new Set(list.map((edit) => edit.id)).size === list.length, 'Edit each block ID once.'),
+});
 const readOnly = { readOnlyHint: true };
 const noArgs = z.strictObject({});
 
 function error(text: string): CallToolResult {
   return { isError: true, content: [{ type: 'text', text }] };
 }
+
+class UnknownBlocks extends Error {}
 
 // The SDK sends thrown messages to clients. Keep database errors private.
 async function result(run: () => Promise<Record<string, unknown> | null>): Promise<CallToolResult> {
@@ -31,6 +49,7 @@ async function result(run: () => Promise<Record<string, unknown> | null>): Promi
         'Invalid schedule. Use whole minutes, 0 <= wake < bed <= 1440. Give blocks unique IDs and positive lengths within wake and bed, with no overlaps. Keep fixed starts and clear intervals.',
       );
     }
+    if (cause instanceof UnknownBlocks) return error(`unknown_block: ${cause.message} Nothing was saved. Use IDs from get_day.`);
     return error('Planner unavailable. Check the saved state before retrying.');
   }
 }
@@ -41,7 +60,7 @@ export async function plannerMcp(request: Request, planner: ReturnType<typeof pl
     { name: 'struct', version: '1.0.0' },
     {
       instructions:
-        'Use the person’s local YYYY-MM-DD date and whole minutes from local midnight. Read get_day before writing. Preserve IDs, done flags and timing. Fixed starts and clear intervals stay put. Only unlock with timing flexible when requested.',
+        'Use the person’s local YYYY-MM-DD date and whole minutes from local midnight. Read get_day before writing. Prefer edit_blocks for changes to existing blocks. Preserve IDs, done flags and timing. Fixed starts and clear intervals stay put. Only unlock with timing flexible when requested.',
     },
   );
 
@@ -62,6 +81,17 @@ export async function plannerMcp(request: Request, planner: ReturnType<typeof pl
     return planner.saveDay({ ...current, ...input, blocks });
   }
 
+  // Merge edits into the day at the caller's revision, then save through the same lock, schedule and revision checks.
+  async function edit(input: z.infer<typeof edits>) {
+    const current = await planner.day(input.date);
+    if (current.revision !== input.revision) return null;
+    const changes = new Map(input.edits.map((change) => [change.id, change]));
+    const blocks = current.blocks.map((b) => ({ ...b, ...changes.get(b.id) }));
+    for (const b of blocks) changes.delete(b.id);
+    if (changes.size) throw new UnknownBlocks(`No block on ${input.date} has ID ${JSON.stringify([...changes.keys()])}.`);
+    return write({ date: input.date, revision: input.revision, blocks });
+  }
+
   server.registerTool(
     'get_day',
     {
@@ -73,9 +103,20 @@ export async function plannerMcp(request: Request, planner: ReturnType<typeof pl
   );
 
   server.registerTool(
+    'edit_blocks',
+    {
+      description:
+        'Preferred way to change existing blocks. Send the revision from get_day and each changed block once, by ID, with only its new title, icon, start, end or done. All edits save together or not at all, so include any neighbour that has to move. Omitted fields, locks and other blocks stay unchanged. Cannot add, remove or unlock blocks.',
+      inputSchema: edits,
+    },
+    (input) => result(() => edit(input)),
+  );
+
+  server.registerTool(
     'set_day',
     {
-      description: 'Atomically replace a whole local day using the revision from get_day. Include every block with an explicit done flag.',
+      description:
+        'Atomically replace a whole local day using the revision from get_day. Include every block with an explicit done flag. Prefer edit_blocks to change existing blocks.',
       inputSchema: day,
     },
     (input) => result(() => write(input)),
@@ -85,7 +126,7 @@ export async function plannerMcp(request: Request, planner: ReturnType<typeof pl
     'update_day',
     {
       description:
-        'Change wake, bed or blocks at the revision from get_day. Omitted fields stay unchanged. Supplying blocks replaces the entire list.',
+        'Change wake, bed or blocks at the revision from get_day. Omitted fields stay unchanged. Supplying blocks replaces the entire list, so prefer edit_blocks to change existing blocks.',
       inputSchema: patch,
     },
     (input) => result(() => write(input)),

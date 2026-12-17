@@ -25,6 +25,29 @@ The audience check is an exact string match with no URL normalisation. The REST 
 
 The SDK verifies JWT access tokens offline with `jwtKey`. It does not check `iss` on OAuth tokens, so `verifyConnector` checks it. Clerk's Backend API verifies opaque tokens with the secret key on every request, which binds them to this instance and lets a revoked token stop working at once, but adds a network call per MCP request.
 
+## Editing blocks
+
+`edit_blocks` is the preferred way to change blocks that already exist. It sends only what changed, so an agent can't drop a block or a lock by leaving it out.
+
+```json
+{
+  "date": "2026-12-01",
+  "revision": 3,
+  "edits": [
+    { "id": "lunch", "end": 765 },
+    { "id": "walk", "start": 765, "end": 795 }
+  ]
+}
+```
+
+- Each edit names one block ID from `get_day` and at least one of `title`, `icon`, `start`, `end` or `done`. Use each ID once.
+- `end` stays put when only `start` changes, so send both to move a block without changing its length.
+- The edits save together or not at all, and only the final schedule has to be valid. Making lunch longer and moving the walk after it works in one call, where two calls would overlap.
+- Locks hold. A `fixed` block keeps its start, and a `clear` block keeps both times and can't be completed. `timing` is refused, so unlocking still takes `set_day` or `update_day`.
+- An ID that isn't on that day returns `unknown_block`, and a stale revision returns `revision_conflict`. Neither saves anything.
+
+To add, remove or unlock blocks, use `set_day` or `update_day`. To change wake or bed, use `update_day`.
+
 ## Configuration
 
 `plannerApi(sql, config)` takes the same Clerk fields as before plus `publicUrl`, the API's public origin (`PUBLIC_URL`). It must be a bare `https://` origin. Plain `http` is allowed only on loopback, for tests and the local server. Anything else throws when the API is built. Without `publicUrl`, /mcp and the metadata are off and fall through to REST auth.
