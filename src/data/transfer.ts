@@ -21,9 +21,9 @@ export function importable(saved: SavedPersonal, today: string): LocalImport {
 /** A previewed copy, bound to the account and local date it was made for. */
 export type PreparedCopy = { userId: string; today: string; copy: LocalImport };
 
-/** Reads the device once and builds the copy to preview. The device is never changed. */
+/** Reads the device once, skipping days before today, and builds the copy to preview. The device is never changed. */
 export async function prepareCopy(personal: Pick<PersonalPlanner, 'saved'>, userId: string, today: string): Promise<PreparedCopy> {
-  return { userId, today, copy: importable(await personal.saved(), today) };
+  return { userId, today, copy: importable(await personal.saved(today), today) };
 }
 
 /**

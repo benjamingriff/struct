@@ -6,6 +6,6 @@
 - **Preferences** default to 06:30 and 22:30 until saved.
 - **Chunks** start as a small starter library until the first save or delete. After that the stored list is the library, including an empty one. The list is ordered by ID. Deleting a missing ID leaves the list unchanged.
 - **`cachedDay`** always returns null. The store is the source of truth.
-- **`saved()`** returns only what the person saved: `{ preferences, chunks, days }`. `preferences` and `chunks` are null while still on the defaults. `days` lists every saved day by date. Use it to offer an opt-in copy into a signed-in account with `importable` and `POST /import`, which never overwrites account data. See [import.md](import.md).
+- **`saved()`** returns only what the person saved: `{ preferences, chunks, days }`. `preferences` and `chunks` are null while still on the defaults. `days` lists every saved day by date. Pass a date, `saved(from)`, to skip reading days before it. Use it to offer an opt-in copy into a signed-in account with `importable` and `POST /import`, which never overwrites account data. See [import.md](import.md).
 
 Keys are JSON arrays starting with `"personal"`: `["personal","day",date]`, `["personal","days"]` (the sorted index of saved dates), `["personal","preferences"]` and `["personal","chunks"]`. The retired Ada and Rory demo profiles used `["local",person,date]`. The app no longer shows them, and their keys are never read, written or removed. Corrupt stored values throw instead of being replaced.
