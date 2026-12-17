@@ -24,5 +24,32 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run verify
+      # Docker tries Google's cache first and falls back to Docker Hub on a miss.
+      - name: Use a Docker Hub mirror
+        shell: bash
+        run: |
+          config=/etc/docker/daemon.json
+          current='{}'
+          if sudo test -f "$config"; then current=$(sudo cat "$config"); fi
+          sudo mkdir -p /etc/docker
+          jq '."registry-mirrors" |= ["https://mirror.gcr.io"] + .' <<<"$current" | sudo tee "$config" >/dev/null
+          sudo systemctl restart docker
+          docker info --format '{{json .RegistryConfig.Mirrors}}'
+      # Extend the pattern and file list when adding images. Only pulls get retries.
+      - name: Pull images
+        shell: bash
+        run: |
+          images=$(grep -Eoh '(node|postgres):[0-9][[:alnum:]._-]*' Dockerfile server/with-postgres.sh scripts/smoke-image.sh)
+          for image in $images; do
+            for delay in 5 10 20 40 0; do
+              if docker pull -q "$image"; then continue 2; fi
+              if ((delay)); then
+                echo "Pulling $image failed, retrying in ${delay}s"
+                sleep "$delay"
+              fi
+            done
+            echo "::error::Could not pull $image after 5 attempts"
+            exit 1
+          done
       - run: npm run test:db
       - run: bash scripts/smoke-image.sh
