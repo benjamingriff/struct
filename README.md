@@ -90,6 +90,7 @@ await client.close();
 | Tool | Arguments and result |
 | --- | --- |
 | `get_day` | Pass `{ date }` to read a Plan and its revision. |
+| `edit_blocks` | Send `date`, `revision` and `edits`, a list of `{ id }` plus any of `title`, `icon`, `start`, `end`, `done`. Changes only those blocks in one atomic write and keeps locks. Prefer it for existing blocks. Returns the saved Plan. |
 | `set_day` | Send the entire Plan in one atomic write. Returns the saved Plan with its new revision. |
 | `update_day` | Send `date`, `revision` and at least one of `wake`, `bed`, `blocks`. Omitted fields stay unchanged. A supplied list replaces all blocks. Returns the saved Plan. |
 | `list_chunks` | No arguments. Returns `{ chunks }`. |
@@ -98,7 +99,7 @@ await client.close();
 
 Resolve “tomorrow” in the person's local calendar and send YYYY-MM-DD. Use whole minutes from midnight, unique block IDs and non-overlapping intervals within wake and bed. Read the day first and preserve completion when revising it. On a tool error (`isError`), inspect the text. For `revision_conflict`, call `get_day` again and reconcile the person's changes before submitting a new plan.
 
-`npm run test:db` exercises all six tools with the SDK client, two accounts and the mobile adapter, including a stale write after a phone edit. It also checks discovery and which tokens /mcp and REST refuse.
+`npm run test:db` exercises all seven tools with the SDK client, two accounts and the mobile adapter, including a stale write after a phone edit. It also checks discovery and which tokens /mcp and REST refuse.
 
 ## Layout
 
