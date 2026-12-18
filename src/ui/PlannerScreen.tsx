@@ -41,12 +41,13 @@ export function PlannerScreen({ planner, version, openSettings }: Props) {
   const clock = waiting ? held : live;
   const date = clock.selected ?? clock.today;
   const key = dateKey(date);
-  // Say the new date after a swipe, an arrow or midnight. VoiceOver focus stays where it was.
+  // Say the new date after a swipe, an arrow or midnight. The day remounts and VoiceOver reads wherever its focus
+  // lands, so the date is queued after that rather than cut off by it.
   const title = formatDayTitle(date);
-  const shown = useRef(title);
+  const spoken = useRef(title);
   useEffect(() => {
-    if (shown.current !== title) AccessibilityInfo.announceForAccessibility(title);
-    shown.current = title;
+    if (spoken.current !== title) AccessibilityInfo.announceForAccessibilityWithOptions(title, { queue: true });
+    spoken.current = title;
   }, [title]);
   const change = (step: -1 | 0 | 1) => {
     // Held past midnight, step from the day on screen. The new today is still the earliest day it can reach.
@@ -185,10 +186,14 @@ function SelectedDay({ planner, date, now, tomorrow, histories, navigate, openSe
           disabled={holding || busy}
           accessibilityRole="button"
           accessibilityLabel={formatDayTitle(date) + (now >= 0 ? ', today' : '')}
-          accessibilityActions={[
-            ...(now < 0 ? [{ name: 'today', label: 'Back to today' }] : []),
-            ...(previewable ? [{ name: 'preview', label: 'Preview other times' }] : []),
-          ]}
+          accessibilityActions={
+            holding || busy
+              ? []
+              : [
+                  ...(now < 0 ? [{ name: 'today', label: 'Back to today' }] : []),
+                  ...(previewable ? [{ name: 'preview', label: preview ? 'Stop preview' : 'Preview other times' }] : []),
+                ]
+          }
           onAccessibilityAction={(e) => (e.nativeEvent.actionName === 'preview' ? togglePreview() : navigate(0))}
           onPress={() => navigate(0)}
           onLongPress={previewable ? togglePreview : undefined}

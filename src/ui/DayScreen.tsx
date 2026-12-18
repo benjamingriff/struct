@@ -68,7 +68,7 @@ export function DayScreen(props: Props) {
     const actions: RowAction[] = [
       ...(tickable ? [{ name: 'tick', label: block.done ? 'Mark not done' : 'Mark done', run: () => onTick(block.id) }] : []),
       ...(movable ? [{ name: 'order', label: 'Change order', run: () => edit({ kind: 'positions', block }) }] : []),
-      ...(later ? [{ name: 'later', label: 'Move later', run: () => edit({ kind: 'later', block }) }] : []),
+      ...(later && !drag ? [{ name: 'later', label: 'Move later', run: () => edit({ kind: 'later', block }) }] : []),
     ];
     return (
       <View style={[s.task, !clear && r && t.task]}>
