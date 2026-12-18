@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ComponentRef, type RefObject } from 'react';
-import { Animated, AppState, Platform, type GestureResponderEvent, type ScrollView } from 'react-native';
+import { Animated, AppState, Platform, type AccessibilityActionEvent, type GestureResponderEvent, type ScrollView } from 'react-native';
 import { destinations, place } from '../domain/placement.ts';
 import type { Plan } from '../domain/planner.ts';
 import type { Block } from '../domain/types.ts';
@@ -25,6 +25,9 @@ type Touch = {
   move?: Move;
   minHeight: number;
 };
+
+/** A VoiceOver custom action on a row, listed in the Actions rotor by its label. */
+export type RowAction = { name: string; label: string; run: () => void };
 
 type Options = {
   day: Plan;
@@ -178,14 +181,19 @@ export function useReorder({ day, now, enabled, gestureRef, setHolding, begin, s
     if (next.kind === 'shorten' && next.block.start === g.move.block.start && next.block.end === g.move.block.end) save(next.blocks);
   }
 
-  function handlers(tap?: () => void, source?: Block, grip = false) {
+  /** Touch and accessibility handlers for a row. `tap` opens it; `actions` are its VoiceOver alternatives to gestures. */
+  function handlers(tap?: () => void, source?: Block, grip = false, actions: RowAction[] = []) {
     if (!enabled) return {};
+    // iOS activates through onAccessibilityTap and would list a declared 'activate' as a custom action of that name.
+    const declared = [
+      ...(tap && Platform.OS !== 'ios' ? [{ name: 'activate' }] : []),
+      ...actions.map(({ name, label }) => ({ name, label })),
+    ];
     return {
       accessible: !!tap,
-      // iOS activates through onAccessibilityTap and would list a declared 'activate' as a custom action of that name.
       onAccessibilityTap: tap,
-      accessibilityActions: tap && Platform.OS !== 'ios' ? [{ name: 'activate' }] : undefined,
-      onAccessibilityAction: tap,
+      accessibilityActions: declared.length ? declared : undefined,
+      onAccessibilityAction: (e: AccessibilityActionEvent) => (actions.find((a) => a.name === e.nativeEvent.actionName)?.run ?? tap)?.(),
       ...(Platform.OS === 'web' && tap
         ? {
             tabIndex: 0 as const,

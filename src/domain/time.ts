@@ -54,6 +54,20 @@ export function formatDuration(m: Minutes): string {
   return h ? `${h}h` : `${r}m`;
 }
 
+/** "45 minutes", "1 hour", "4 hours 15 minutes": a duration as VoiceOver should say it. "45m" can be read as metres. */
+export function spokenDuration(m: Minutes): string {
+  const part = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`;
+  const h = Math.floor(m / 60);
+  const r = m % 60;
+  if (h && r) return part(h, 'hour') + ' ' + part(r, 'minute');
+  return h ? part(h, 'hour') : part(r, 'minute');
+}
+
+/** "12:30 to 13:15", an interval as VoiceOver should say it. */
+export function spokenInterval(start: Minutes, end: Minutes): string {
+  return formatClock(start) + ' to ' + formatClock(end);
+}
+
 /** Minutes since midnight for a Date, in local time. */
 export function minutesOf(date: Date): Minutes {
   return date.getHours() * 60 + date.getMinutes();

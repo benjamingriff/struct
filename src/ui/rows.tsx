@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { Block } from '../domain/types.ts';
 import { chunkTint, colors, fonts } from './theme.ts';
 import { Chevron, ChunkGlyph, Moon, Sun, Tick } from './icons.tsx';
@@ -72,9 +72,19 @@ export function Progress({ value, label, text }: { value: number; label: string;
 export function EarlierSummary({ blocks, open, onToggle }: { blocks: Block[]; open: boolean; onToggle: () => void }) {
   const done = blocks.filter((b) => b.done).length;
   const notDone = blocks.length - done;
-  const summary = [done && `${done} done`, notDone && `${notDone} not done`].filter(Boolean).join(' · ');
+  const parts = [done && `${done} done`, notDone && `${notDone} not done`].filter(Boolean);
+  const summary = parts.join(' · ');
+  // iOS announces only an expanded state, so it hears the state as a value instead.
+  const ios = Platform.OS === 'ios';
   return (
-    <Pressable onPress={onToggle} style={s.esum} accessibilityRole="button" aria-expanded={open}>
+    <Pressable
+      onPress={onToggle}
+      style={s.esum}
+      accessibilityRole="button"
+      accessibilityLabel={['Earlier', ...parts].join(', ')}
+      accessibilityValue={ios ? { text: open ? 'expanded' : 'collapsed' } : undefined}
+      aria-expanded={ios ? undefined : open}
+    >
       <View style={s.stack}>
         {blocks.slice(0, 3).map((b, i) => (
           <View key={b.id} style={[s.stackItem, i > 0 && { marginLeft: -7 }]}>
