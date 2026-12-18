@@ -309,7 +309,12 @@ function Form({ day, now, start, source, save, close }: Omit<Props, 'chunks'> & 
   const [page, setPage] = useState<'form' | 'time' | 'order'>(start.kind === 'positions' ? 'order' : 'form');
   const [choice, setChoice] = useState<Selection | null>(null);
   const [short, setShort] = useState<Selection | null>(null);
-  const back = () => setPage('form');
+  // Opened from a grip and the form not yet shown: dismissing the order list returns to Day.
+  const [grip, setGrip] = useState(start.kind === 'positions');
+  const back = () => {
+    setGrip(false);
+    setPage('form');
+  };
   const choose = (selection: Selection) => {
     setDraft({ ...selection.move.block, title: draft.title });
     setChoice(selection);
@@ -341,8 +346,7 @@ function Form({ day, now, start, source, save, close }: Omit<Props, 'chunks'> & 
   if (short) return <Shorten source={draft} move={short.move} cancel={() => setShort(null)} accept={() => choose(short)} />;
   if (page === 'order') {
     const targets = destinations(day, block, now);
-    // Opened from a grip with nothing chosen: dismissing returns to Day, not the form.
-    const leave = start.kind === 'positions' && !choice ? close : back;
+    const leave = grip ? close : back;
     return (
       <Sheet cancel={leave}>
         {targets.map((d, index) => {

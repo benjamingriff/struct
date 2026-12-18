@@ -102,7 +102,7 @@ export function DayScreen(props: Props) {
           <CheckButton
             done={block.done}
             current={r?.current}
-            onPress={!readOnly ? () => onTick(block.id) : undefined}
+            onPress={!readOnly || preview ? () => onTick(block.id) : undefined}
             label={block.title}
           />
         ) : editing && movable ? (
