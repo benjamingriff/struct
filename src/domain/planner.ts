@@ -22,7 +22,9 @@ const block = z
     end: z.number(),
     done: z.boolean(),
     timing: z.enum(['flexible', 'fixed', 'clear']).optional(),
+    unlocked: z.literal(true).optional(),
   })
+  .refine((b) => !b.unlocked || b.timing === 'clear', 'Only clear time can carry unlocked')
   .refine((b) => b.timing !== 'clear' || !b.done, 'Protected time cannot be completed') satisfies z.ZodType<Block>;
 
 const bounds = { wake: z.number(), bed: z.number() };

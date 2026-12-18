@@ -60,6 +60,18 @@ test('the personal planner starts empty, keeps saved bounds and lists only saved
   assert.equal(kv.get(demoKey), '{"demo":true}');
 });
 
+test('personal days and copies retain the lock separately from clear time', async () => {
+  const store = memory();
+  const me = personalPlanner(store);
+  const clear = { ...block, timing: 'clear' as const };
+  const saved = await me.saveDay({ ...(await me.day('2026-12-01')), blocks: [clear] });
+  const unlocked = { ...clear, unlocked: true as const };
+  await me.saveDay({ ...saved, blocks: [unlocked] });
+  const reopened = personalPlanner(store);
+  assert.deepEqual((await reopened.day(saved.date)).blocks, [unlocked]);
+  assert.deepEqual((await reopened.saved()).days[0].blocks, [unlocked]);
+});
+
 test('the personal chunk library is editable and stays empty once cleared', async () => {
   const kv = new Map<string, string>();
   const me = personalPlanner(memory(kv));

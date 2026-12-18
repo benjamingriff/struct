@@ -9,3 +9,11 @@
 - **`saved()`** returns only what the person saved: `{ preferences, chunks, days }`. `preferences` and `chunks` are null while still on the defaults. `days` lists every saved day by date. Pass a date, `saved(from)`, to skip reading days before it. Use it to offer an opt-in copy into a signed-in account with `importable` and `POST /import`, which never overwrites account data. See [import.md](import.md).
 
 Keys are JSON arrays starting with `"personal"`: `["personal","day",date]`, `["personal","days"]` (the sorted index of saved dates), `["personal","preferences"]` and `["personal","chunks"]`. The retired Ada and Rory demo profiles used `["local",person,date]`. The app no longer shows them, and their keys are never read, written or removed. Corrupt stored values throw instead of being replaced.
+
+## Rolling out movable clear time
+
+A kept-clear interval always has `timing: "clear"` and `done: false`. It stays locked unless it has `unlocked: true`. Existing days need no migration. Only clear intervals accept the flag.
+
+1. Roll out the API first. Clients sending `X-Planner-Unlocked-Clear: 1` read and write the complete day. Older clients see locked clear time on reads and save responses. The API restores the hidden flag on retained IDs at the submitted revision. Removing a block still removes it.
+2. Release mobile support next. The personal planner, account cache and device import use the complete day. Older servers reject the new field.
+3. Keep the compatible readers in any rollback, including OTA bundles. An older strict parser can reject a personal SQLite day or cached response containing the flag, even with a compatible server. An older server can also reject stored days. Roll back the editing UI independently or ship a forward fix. Preserve local data.

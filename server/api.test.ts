@@ -100,6 +100,24 @@ test('two mobile accounts save independently, reload offline and reject stale ag
   assert.deepEqual(await client('user_a').day(date), manual);
   assert.deepEqual(await client('user_b').day(date), other);
   assert.deepEqual((await alex.day('2026-12-03')).blocks, []);
+  await t.test('legacy reads and saves hide the new field without relocking clear time in storage or cache', async () => {
+    const date = '2026-12-04';
+    const clear = { ...block, timing: 'clear' as const };
+    const movable = { ...clear, unlocked: true as const };
+    const saved = await alex.saveDay({ ...empty, date, blocks: [movable] });
+    assert.deepEqual(saved.blocks, [movable]);
+    const headers = { Authorization: 'Bearer ' + sessions.token('user_a'), 'Content-Type': 'application/json' };
+    const legacy = { ...saved, blocks: [clear] };
+    assert.deepEqual(await (await api.request('/days/' + date, { headers })).json(), legacy);
+    const request = { method: 'PUT', headers, body: JSON.stringify({ ...legacy, wake: 500 }) };
+    assert.deepEqual(await (await api.request('/days', request)).json(), { ...legacy, wake: 500, revision: 2 });
+    assert.equal((await api.request('/days', request)).status, 409);
+    const latest = { ...saved, wake: 500, revision: 2 };
+    assert.deepEqual(await alex.day(date), latest);
+    assert.deepEqual(await alex.cachedDay(date), latest);
+    assert.deepEqual((await alex.saveDay({ ...latest, blocks: [clear] })).blocks, [clear]);
+    assert.deepEqual((await agent.day(date)).blocks, [clear]);
+  });
   server.close();
   await once(server, 'close');
   assert.deepEqual(await client('user_a').cachedDay(date), manual);

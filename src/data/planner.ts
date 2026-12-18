@@ -31,7 +31,12 @@ export function mobilePlanner(baseUrl: string, { userId, getToken }: Session, ca
     if (!token) throw new PlannerError(401);
     const response = await fetch(baseUrl + path, {
       method,
-      headers: { Authorization: `Bearer ${token}`, 'X-Planner-Account': userId, 'Content-Type': 'application/json' },
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'X-Planner-Account': userId,
+        'X-Planner-Unlocked-Clear': '1',
+        'Content-Type': 'application/json',
+      },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     if (!response.ok) throw new PlannerError(response.status);

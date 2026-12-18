@@ -14,6 +14,8 @@ export type Block = {
   done: boolean;
   /** Missing on legacy blocks. Clear time is reserved, never a task. */
   timing?: 'flexible' | 'fixed' | 'clear';
+  /** Only clear intervals use this flag. Legacy clear intervals are locked. */
+  unlocked?: true;
 };
 
 /** One day's plan. Wake and bed bound the day; blocks sit between them. */
