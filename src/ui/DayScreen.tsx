@@ -16,6 +16,7 @@ import { Shorten, type EditorStart } from './Editor.tsx';
 import { useReorder, type RowAction } from './useReorder.ts';
 import { blockLabel, freeLabel, markerLabel } from './labels.ts';
 import { useReduceMotion } from './useReduceMotion.ts';
+import { useTextSize } from './textSize.ts';
 import type { Bounds } from './targets.ts';
 
 type Props = {
@@ -39,6 +40,9 @@ export function DayScreen(props: Props) {
   const { bottom } = useSafeAreaInsets();
   const [earlierOpen, setEarlierOpen] = useState(false);
   const reduceMotion = useReduceMotion();
+  // At accessibility text sizes the time joins the duration above the title, which then has the full width.
+  const { stacked, scale } = useTextSize();
+  const time = [t.time, { width: 46 * scale }];
   const enabled = !preview && !readOnly;
   const { scroll, follow, drag, handlers, cancel, accept, measure, layout, size, scrolled } = useReorder({ ...props, enabled });
   const editing = !!baseline || !!drag;
@@ -79,24 +83,38 @@ export function DayScreen(props: Props) {
           accessibilityLabel={blockLabel(block, { left: r?.current ? r.left : undefined, was: spokenWas })}
           {...handlers(open, movable ? block : undefined, false, actions)}
         >
-          <Text style={[t.time, accent]}>{formatClock(block.start)}</Text>
+          {!stacked && <Text style={[time, accent]}>{formatClock(block.start)}</Text>}
           <Rail>{clear ? <Text style={[t.small, accent]}>Ⅱ</Text> : <ChunkIconCircle block={block} />}</Rail>
-          <View style={s.details}>
-            <View style={s.mainline}>
-              <Text style={[clear ? t.small : t.name, s.grow, (clear || r?.current) && t.accent, block.done && t.done]} numberOfLines={1}>
-                {clear ? length + ' kept clear' : block.title}
+          <View style={[s.details, stacked && s.spaced]}>
+            {stacked && (
+              <Text style={[t.small, s.meta, accent, shortened && s.red]}>
+                <Text style={s.metaTime}>{formatClock(block.start)}</Text>
+                {clear ? ' · ' + length + ' kept clear' : r ? ' · ' + (r.current && !moving ? remaining : length) : ''}
               </Text>
-              {shortened && source && (
-                <Text style={[t.small, s.transparent]}>
-                  <Text style={t.done}>{formatDuration(source.end - source.start)}</Text> →
+            )}
+            {stacked ? (
+              !clear && (
+                <Text style={[t.name, (r?.current || moving) && t.accent, block.done && t.done]} numberOfLines={3}>
+                  {block.title}
                 </Text>
-              )}
-              {r && (!clear || shortened) && (
-                <Text style={[t.small, moving && s.transparent, (r.current || moving || changedLength) && s.left, shortened && s.red]}>
-                  {r.current && !moving ? remaining : length}
+              )
+            ) : (
+              <View style={s.mainline}>
+                <Text style={[clear ? t.small : t.name, s.grow, (clear || r?.current) && t.accent, block.done && t.done]} numberOfLines={1}>
+                  {clear ? length + ' kept clear' : block.title}
                 </Text>
-              )}
-            </View>
+                {shortened && source && (
+                  <Text style={[t.small, s.transparent]}>
+                    <Text style={t.done}>{formatDuration(source.end - source.start)}</Text> →
+                  </Text>
+                )}
+                {r && (!clear || shortened) && (
+                  <Text style={[t.small, moving && s.transparent, (r.current || moving || changedLength) && s.left, shortened && s.red]}>
+                    {r.current && !moving ? remaining : length}
+                  </Text>
+                )}
+              </View>
+            )}
             {r?.current && <Progress value={r.progress} label={block.title} text={clear ? length + ' kept clear' : remaining} />}
             {moving && drag?.move ? (
               <Text style={[s.was, shortened && s.red]}>{interval(block)}</Text>
@@ -152,19 +170,22 @@ export function DayScreen(props: Props) {
           accessibilityHint={active ? 'Adds a block' : undefined}
           {...handlers(() => edit({ kind: 'add', at }))}
         >
-          <Text style={[t.time, active && t.accent]}>{formatClock(at)}</Text>
+          {!stacked && <Text style={[time, active && t.accent]}>{formatClock(at)}</Text>}
           <Rail>
             <Text style={t.small}>○</Text>
           </Rail>
-          <View style={s.details}>
-            <Text style={[t.small, active && t.accent]}>{free}</Text>
+          <View style={[s.details, stacked && s.spaced]}>
+            <Text style={[t.small, active && t.accent, stacked && s.meta]}>
+              {stacked && <Text style={s.metaTime}>{formatClock(at)} · </Text>}
+              {free}
+            </Text>
             {active && <Progress value={r.progress} label={'Free until ' + formatClock(r.until)} text={free} />}
           </View>
           {active && <View style={t.handle} />}
         </View>
       );
     }
-    return <Marker kind={r.kind} at={r.at} line={r.kind === 'wake' ? 'below' : 'above'} />;
+    return <Marker kind={r.kind} at={r.at} line={r.kind === 'wake' ? 'below' : 'above'} stacked={stacked} width={46 * scale} />;
   }
 
   // Keep the remainder of the same gap mounted as it trades places with the moving block.
@@ -198,16 +219,21 @@ export function DayScreen(props: Props) {
         contentContainerStyle={[s.list, { paddingBottom: bottomSpace, minHeight: drag?.minHeight }]}
       >
         {earlier.length > 0 && (
-          <EarlierSummary blocks={earlier} open={earlierOpen} onToggle={() => !drag && setEarlierOpen(!earlierOpen)} />
+          <EarlierSummary
+            blocks={earlier}
+            open={earlierOpen}
+            lines={stacked ? 2 : 1}
+            onToggle={() => !drag && setEarlierOpen(!earlierOpen)}
+          />
         )}
         {earlierOpen && earlier.map((b) => <View key={b.id}>{task(b)}</View>)}
         {!blocks.length ? (
           <View style={s.grow} {...handlers()}>
-            {now < day.wake && <Marker kind="wake" at={day.wake} />}
+            {now < day.wake && <Marker kind="wake" at={day.wake} stacked={stacked} width={46 * scale} />}
             <View style={s.empty}>
               <Text style={s.emptyTitle}>{emptyLabel}</Text>
             </View>
-            <Marker kind="bed" at={day.bed} />
+            <Marker kind="bed" at={day.bed} stacked={stacked} width={46 * scale} />
           </View>
         ) : (
           rows.map((r, i) => {
@@ -273,13 +299,28 @@ function Slide({
   );
 }
 
-function Marker({ kind, at, line = 'none' }: { kind: 'wake' | 'bed'; at: number; line?: 'below' | 'above' | 'none' }) {
+/** Wake-up or bedtime. Stacked, the time moves from its column to after the marker. */
+function Marker({
+  kind,
+  at,
+  line = 'none',
+  stacked,
+  width,
+}: {
+  kind: 'wake' | 'bed';
+  at: number;
+  line?: 'below' | 'above' | 'none';
+  stacked: boolean;
+  width: number;
+}) {
+  const time = <Text style={[t.time, stacked ? s.markerTime : { width }]}>{formatClock(at)}</Text>;
   return (
     <View style={t.row} accessible accessibilityLabel={markerLabel(kind, at)}>
-      <Text style={t.time}>{formatClock(at)}</Text>
+      {!stacked && time}
       <Rail line={line}>
         <DayMarker kind={kind} />
       </Rail>
+      {stacked && time}
     </View>
   );
 }
@@ -324,6 +365,11 @@ const s = StyleSheet.create({
   // Title (or free time) above its elapsed bar. The row's own minimum height stays put.
   details: { flex: 1, minWidth: 0, gap: 6 },
   mainline: { flexDirection: 'row', alignItems: 'center', gap: 9 },
+  // Stacked rows: the time and duration above the title, and a marker's time after it.
+  meta: { color: colors.time, paddingVertical: 2 },
+  metaTime: { fontFamily: fonts.bold },
+  spaced: { paddingVertical: 8 },
+  markerTime: { width: 'auto', textAlign: 'left' },
   active: { minHeight: 50 },
   left: { color: colors.onDarkAccent, fontFamily: fonts.semibold },
   empty: { flex: 1, justifyContent: 'center', alignItems: 'center' },

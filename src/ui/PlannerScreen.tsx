@@ -14,6 +14,7 @@ import { historyFor, record, type Action, type DayHistory } from '../domain/hist
 import { Chevron, LineIcon, Person, Plus } from './icons.tsx';
 import { claimsSwipe, swipeStep } from './swipe.ts';
 import { colors, fonts } from './theme.ts';
+import { LARGEST_STANDARD, useTextSize } from './textSize.ts';
 
 type Props = {
   /** The planner to show, or null while the account is still starting so nothing local shows in the meantime. */
@@ -134,6 +135,9 @@ function SelectedDay({ planner, date, now, tomorrow, histories, navigate, openSe
   }
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
+  // At accessibility text sizes Add block becomes its icon, and the date wraps after the weekday instead of shrinking.
+  const { stacked } = useTextSize();
+  const [weekday, ...rest] = formatDayTitle(date).split(' ');
   const disabled = !day || readOnly || !!preview || holding;
   // A long press on today's title previews other times of day.
   const previewable = !editing && now >= 0 && !!day;
@@ -159,16 +163,19 @@ function SelectedDay({ planner, date, now, tomorrow, histories, navigate, openSe
           accessibilityLabel="Day actions"
           onPress={() => setPanel('menu')}
         >
-          <Text style={s.dots}>•••</Text>
+          <Text style={s.dots} maxFontSizeMultiplier={LARGEST_STANDARD}>
+            •••
+          </Text>
         </Pressable>
         <Pressable
-          style={[s.control, disabled && s.disabled]}
+          style={[s.control, stacked && s.icon, disabled && s.disabled]}
           disabled={disabled}
           accessibilityRole="button"
+          accessibilityLabel="Add block"
           onPress={() => setPanel({ kind: 'add' })}
         >
           <Plus color={colors.onDarkAccent} />
-          <Text style={s.label}>Add block</Text>
+          {!stacked && <Text style={s.label}>Add block</Text>}
         </Pressable>
       </View>
       <View style={s.row}>
@@ -198,9 +205,15 @@ function SelectedDay({ planner, date, now, tomorrow, histories, navigate, openSe
           onPress={() => navigate(0)}
           onLongPress={previewable ? togglePreview : undefined}
         >
-          <Text style={[s.title, { color }, width < 380 && { fontSize: 18 }]} numberOfLines={1} adjustsFontSizeToFit>
-            {formatDayTitle(date)}
-          </Text>
+          {stacked ? (
+            <Text style={[s.title, s.wrapped, { color }, width < 380 && { fontSize: 18 }]} maxFontSizeMultiplier={LARGEST_STANDARD}>
+              {weekday + '\n' + rest.join(' ')}
+            </Text>
+          ) : (
+            <Text style={[s.title, { color }, width < 380 && { fontSize: 18 }]} numberOfLines={1} adjustsFontSizeToFit>
+              {formatDayTitle(date)}
+            </Text>
+          )}
         </Pressable>
         <Pressable
           style={s.arrow}
@@ -384,5 +397,7 @@ const s = StyleSheet.create({
   arrow: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   date: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 44 },
   title: { fontFamily: fonts.serif, fontSize: 26, lineHeight: 32, letterSpacing: -0.26 },
+  wrapped: { textAlign: 'center', lineHeight: undefined },
+  icon: { minWidth: 44, justifyContent: 'flex-end' },
   notice: { fontFamily: fonts.semibold, textAlign: 'center', paddingVertical: 8 },
 });

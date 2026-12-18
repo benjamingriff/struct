@@ -69,7 +69,18 @@ export function Progress({ value, label, text }: { value: number; label: string;
 }
 
 /** Folded summary of everything that has already ended today. Tap to open the list. */
-export function EarlierSummary({ blocks, open, onToggle }: { blocks: Block[]; open: boolean; onToggle: () => void }) {
+export function EarlierSummary({
+  blocks,
+  open,
+  onToggle,
+  lines = 1,
+}: {
+  blocks: Block[];
+  open: boolean;
+  onToggle: () => void;
+  /** Lines the summary may wrap to, more at accessibility text sizes. */
+  lines?: number;
+}) {
   const done = blocks.filter((b) => b.done).length;
   const notDone = blocks.length - done;
   const parts = [done && `${done} done`, notDone && `${notDone} not done`].filter(Boolean);
@@ -92,7 +103,7 @@ export function EarlierSummary({ blocks, open, onToggle }: { blocks: Block[]; op
           </View>
         ))}
       </View>
-      <Text style={s.esumText} numberOfLines={1}>
+      <Text style={s.esumText} numberOfLines={lines}>
         Earlier <Text style={s.esumMuted}>· {summary}</Text>
       </Text>
       <Chevron color={colors.chevron} dir={open ? 'up' : 'down'} />
