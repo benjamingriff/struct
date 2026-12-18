@@ -673,7 +673,7 @@ function copySummary(result: ImportResult) {
 // Unique enough for one person's library and valid as a chunk ID.
 const newId = () => 'c-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
 
-const symbolColor = '#D0C6EE';
+const symbolColor = '#C6CEEE';
 
 const s = StyleSheet.create({
   veil: { flex: 1, backgroundColor: 'rgba(0,0,0,0.65)', justifyContent: 'flex-end' },
