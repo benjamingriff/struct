@@ -3,7 +3,7 @@ import { PanResponder, Platform, Pressable, StyleSheet, Text, View, useWindowDim
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { loadDay, type Planner, type Snapshot } from '../data/days.ts';
 import { PlannerError } from '../data/planner.ts';
-import { dateKey, localDay, navigateDay, tick, type Preview } from '../domain/day.ts';
+import { dateKey, localDay, navigateDay, tick, type DayState, type Preview } from '../domain/day.ts';
 import type { Block } from '../domain/types.ts';
 import { formatDayTitle } from '../domain/time.ts';
 import { useDay } from './useDay.ts';
@@ -24,16 +24,19 @@ type Props = {
   openSettings?: () => void;
 };
 
+const shown = (c: DayState) => +(c.selected ?? c.today);
+
 /** Day and its in-memory histories. Mount one per account so nothing displayed outlives it. */
 export function PlannerScreen({ planner, version, openSettings }: Props) {
   const [live, setClock] = useDay();
   const [histories] = useState(() => new Map<string, DayHistory>());
   const [reload, setReload] = useState(0);
-  // A new date remounts the day, so midnight waits while a sheet, drag or editing session is open. The day it
-  // began on stays shown, frozen at its last minute, until that ends. Without one, the new day shows at once.
+  // A new date remounts the day, so when midnight would change the date shown, it waits while a sheet, drag or
+  // editing session is open. The day it began on stays shown, frozen at its last minute, until that ends. Without
+  // one, the new day shows at once. Tomorrow becoming today keeps its date, so it goes live straight away.
   const [pinned, setPinned] = useState(false);
   const [held, setHeld] = useState(live);
-  const waiting = pinned && +live.today !== +held.today;
+  const waiting = pinned && +live.today !== +held.today && shown(live) !== shown(held);
   if (!waiting && held !== live) setHeld(live);
   const clock = waiting ? held : live;
   const date = clock.selected ?? clock.today;
