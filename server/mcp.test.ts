@@ -114,7 +114,7 @@ test('an MCP agent plans tomorrow, respects mobile edits and stays within its ac
   assert.deepEqual(await call(sam, 'get_day', { date }), empty);
 
   await t.test('only explicit replacement unlocks clear time and older agents cannot lose it by omission', async () => {
-    const date = '2027-02-03';
+    const date = '2026-11-03';
     const id = reserved.id;
     await call(agent, 'set_day', { ...empty, date, blocks: [reserved] });
     await rejects('edit_blocks', { date, revision: 1, edits: [{ id, unlocked: true }] }, /unlocked/);

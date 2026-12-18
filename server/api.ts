@@ -97,11 +97,8 @@ export function plannerApi(sql: Sql, { issuer, authorizedParties, publicUrl, ...
       const current = await c.var.planner.day(input.date);
       if (current.revision !== input.revision) return c.json({ error: 'revision_conflict' }, 409);
       const unlocked = new Set(current.blocks.filter((b) => b.unlocked).map((b) => b.id));
-      for (const block of input.blocks) {
-        if (!unlocked.has(block.id)) continue;
-        block.timing = 'clear';
-        block.unlocked = true;
-      }
+      // An explicit conversion to a task wins. A block removed and re-added comes back locked.
+      for (const block of input.blocks) if (block.timing === 'clear' && unlocked.has(block.id)) block.unlocked = true;
     }
     const day = await c.var.planner.saveDay(input);
     return day ? c.json(mobileDay(day, supportsUnlock)) : c.json({ error: 'revision_conflict' }, 409);

@@ -117,6 +117,11 @@ test('two mobile accounts save independently, reload offline and reject stale ag
     assert.deepEqual(await alex.cachedDay(date), latest);
     assert.deepEqual((await alex.saveDay({ ...latest, blocks: [clear] })).blocks, [clear]);
     assert.deepEqual((await agent.day(date)).blocks, [clear]);
+    const reopened = await alex.saveDay({ ...latest, revision: 3, blocks: [movable] });
+    const task = { ...block, timing: 'flexible' as const };
+    const convert = { method: 'PUT', headers, body: JSON.stringify({ ...reopened, blocks: [task] }) };
+    assert.deepEqual((await (await api.request('/days', convert)).json()).blocks, [task]);
+    assert.deepEqual((await alex.day(date)).blocks, [task]);
   });
   server.close();
   await once(server, 'close');

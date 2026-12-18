@@ -14,6 +14,6 @@ Keys are JSON arrays starting with `"personal"`: `["personal","day",date]`, `["p
 
 A kept-clear interval always has `timing: "clear"` and `done: false`. It stays locked unless it has `unlocked: true`. Existing days need no migration. Only clear intervals accept the flag.
 
-1. Roll out the API first. Clients sending `X-Planner-Unlocked-Clear: 1` read and write the complete day. Older clients see locked clear time on reads and save responses. The API restores the hidden flag on retained IDs at the submitted revision. Removing a block still removes it.
+1. Roll out the API first. Clients sending `X-Planner-Unlocked-Clear: 1` read and write the complete day. Older clients see locked clear time on reads and save responses. The API restores the hidden flag on retained IDs that are still clear at the submitted revision. Converting one to a task wins. Removing a block still removes it, so an interval an older client removes and re-adds, for example with Release then Undo, comes back locked.
 2. Release mobile support next. The personal planner, account cache and device import use the complete day. Older servers reject the new field.
 3. Keep the compatible readers in any rollback, including OTA bundles. An older strict parser can reject a personal SQLite day or cached response containing the flag, even with a compatible server. An older server can also reject stored days. Roll back the editing UI independently or ship a forward fix. Preserve local data.
