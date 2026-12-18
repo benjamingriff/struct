@@ -92,7 +92,7 @@ function Column({
         e.preventDefault?.();
         step(key === 'ArrowUp' ? 1 : -1);
       }}
-      style={{ height: row * (compact ? 3 : 5), width: 92 * (row / ROW), flex: compact ? 1 : undefined }}
+      style={{ height: row * (compact ? 3 : 5), width: 92, flex: compact ? 1 : undefined }}
     >
       <ScrollView
         ref={scroll}

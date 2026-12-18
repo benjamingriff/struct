@@ -94,7 +94,7 @@ export function DayScreen(props: Props) {
             )}
             {stacked ? (
               !clear && (
-                <Text style={[t.name, (r?.current || moving) && t.accent, block.done && t.done]} numberOfLines={3}>
+                <Text style={[t.name, r?.current && t.accent, block.done && t.done]} numberOfLines={3}>
                   {block.title}
                 </Text>
               )
@@ -175,7 +175,7 @@ export function DayScreen(props: Props) {
             <Text style={t.small}>○</Text>
           </Rail>
           <View style={[s.details, stacked && s.spaced]}>
-            <Text style={[t.small, active && t.accent, stacked && s.meta]}>
+            <Text style={[t.small, stacked && s.meta, active && t.accent]}>
               {stacked && <Text style={s.metaTime}>{formatClock(at)} · </Text>}
               {free}
             </Text>
@@ -366,7 +366,8 @@ const s = StyleSheet.create({
   details: { flex: 1, minWidth: 0, gap: 6 },
   mainline: { flexDirection: 'row', alignItems: 'center', gap: 9 },
   // Stacked rows: the time and duration above the title, and a marker's time after it.
-  meta: { color: colors.time, paddingVertical: 2 },
+  // Never over the rail, so no mask: a lifted row's tint shows through.
+  meta: { color: colors.time, paddingVertical: 2, backgroundColor: 'transparent' },
   metaTime: { fontFamily: fonts.bold },
   spaced: { paddingVertical: 8 },
   markerTime: { width: 'auto', textAlign: 'left' },
