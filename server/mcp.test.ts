@@ -113,6 +113,22 @@ test('an MCP agent plans tomorrow, respects mobile edits and stays within its ac
   assert.deepEqual((await phone.day(date)).blocks, [{ ...fixed, done: true }, reserved]);
   assert.deepEqual(await call(sam, 'get_day', { date }), empty);
 
+  await t.test('only explicit replacement unlocks clear time and older agents cannot lose it by omission', async () => {
+    const date = '2026-11-03';
+    const id = reserved.id;
+    await call(agent, 'set_day', { ...empty, date, blocks: [reserved] });
+    await rejects('edit_blocks', { date, revision: 1, edits: [{ id, unlocked: true }] }, /unlocked/);
+    const moved = { ...reserved, start: 760, unlocked: true };
+    await call(agent, 'update_day', { date, revision: 1, blocks: [moved] });
+    await rejects('edit_blocks', { date, revision: 2, edits: [{ id, done: true }] }, /clear/);
+    await call(agent, 'edit_blocks', { date, revision: 2, edits: [{ id, end: 810 }] });
+    assert.deepEqual((await phone.day(date)).blocks, [{ ...moved, end: 810 }]);
+    await call(agent, 'set_day', { ...empty, date, revision: 3, blocks: [{ ...meal, id }] });
+    assert.deepEqual((await phone.day(date)).blocks, [{ ...meal, id, timing: 'clear', unlocked: true }]);
+    await call(agent, 'update_day', { date, revision: 4, blocks: [reserved] });
+    assert.deepEqual((await phone.day(date)).blocks, [{ ...reserved, unlocked: true }]);
+  });
+
   await t.test('edit_blocks changes only the named blocks in one save', async () => {
     const date = '2026-12-01';
     const gym = { ...meal, id: 'gym', title: 'Gym', start: 600, end: 660, timing: 'fixed' };

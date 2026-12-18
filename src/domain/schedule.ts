@@ -28,18 +28,31 @@ export function validSchedule({ wake, bed, blocks }: Schedule): boolean {
  * Move a missed block to the first gap that fits. Round now up to five minutes,
  * then use exact block ends. Return null for an invalid move or no room today.
  */
-export function moveLater<T extends Slot & Pick<Block, 'done' | 'timing'>>(plan: Schedule<T>, id: string, now: Minutes): T[] | null {
+export function moveLater<T extends Slot & Pick<Block, 'done' | 'timing' | 'unlocked'>>(
+  plan: Schedule<T>,
+  id: string,
+  now: Minutes,
+): T[] | null {
   if (!Number.isInteger(now) || now < 0 || now >= DAY_END || !validSchedule(plan)) return null;
   const target = plan.blocks.find((b) => b.id === id);
-  if (!target || target.done || locked(target) || target.end > now) return null;
+  if (!target || target.done || target.timing === 'clear' || locked(target) || target.end > now) return null;
   const length = target.end - target.start;
   const at = firstFree(plan, Math.ceil(now / 5) * 5, length);
   if (at === null) return null;
   return plan.blocks.map((b) => (b.id === id ? { ...b, start: at, end: at + length } : b));
 }
 
-export function locked(block: Pick<Block, 'timing'>) {
-  return block.timing === 'fixed' || block.timing === 'clear';
+export function locked(block: Pick<Block, 'timing' | 'unlocked'>) {
+  return block.timing === 'fixed' || (block.timing === 'clear' && !block.unlocked);
+}
+
+export function withLock(block: Block, fixed: boolean): Block {
+  if (locked(block) === fixed) return block;
+  if (block.timing !== 'clear') return { ...block, timing: fixed ? 'fixed' : 'flexible' };
+  const copy = { ...block };
+  if (fixed) delete copy.unlocked;
+  else copy.unlocked = true;
+  return copy;
 }
 
 /** Earliest whole interval that fits, keeping existing starts and ends exact. */

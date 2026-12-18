@@ -12,7 +12,7 @@ const day = z.strictObject(plan.shape);
 const patch = day
   .partial({ wake: true, bed: true, blocks: true })
   .refine(({ wake, bed, blocks }) => wake !== undefined || bed !== undefined || blocks !== undefined, 'Supply wake, bed or blocks.');
-// Timing is left out so an edit can never unlock a block.
+// Neither timing nor unlocked is editable here.
 const { id, title, icon, start, end, done } = plan.shape.blocks.element.shape;
 const edits = z.strictObject({
   date: day.shape.date,
@@ -46,7 +46,7 @@ async function result(run: () => Promise<Record<string, unknown> | null>): Promi
   } catch (cause) {
     if (cause instanceof z.ZodError) {
       return error(
-        'Invalid schedule. Use whole minutes, 0 <= wake < bed <= 1440. Give blocks unique IDs and positive lengths within wake and bed, with no overlaps. Keep fixed starts and clear intervals.',
+        'Invalid schedule. Use whole minutes, 0 <= wake < bed <= 1440. Give blocks unique IDs and positive lengths within wake and bed, with no overlaps. Keep fixed starts and locked clear intervals. Clear time cannot be completed.',
       );
     }
     if (cause instanceof UnknownBlocks) return error(`unknown_block: ${cause.message} Nothing was saved. Use IDs from get_day.`);
@@ -60,7 +60,7 @@ export async function plannerMcp(request: Request, planner: ReturnType<typeof pl
     { name: 'struct', version: '1.0.0' },
     {
       instructions:
-        'Use the person’s local YYYY-MM-DD date and whole minutes from local midnight. Read get_day before writing. Prefer edit_blocks for changes to existing blocks. Preserve IDs, done flags and timing. Fixed starts and clear intervals stay put. Only unlock with timing flexible when requested.',
+        'Use the person’s local YYYY-MM-DD date and whole minutes from local midnight. Read get_day before writing. Prefer edit_blocks for changes to existing blocks. Preserve IDs, done flags, timing and unlocked. Fixed starts and locked clear intervals stay put. Only unlock on request, using timing flexible for fixed tasks or timing clear with unlocked true for clear time.',
     },
   );
 
@@ -72,7 +72,11 @@ export async function plannerMcp(request: Request, planner: ReturnType<typeof pl
     const blocks =
       input.blocks?.map((b) => {
         const old = previous.get(b.id);
-        if (!old || !locked(old) || b.timing === 'flexible') return b;
+        if (!old) return b;
+        if (old.unlocked && (b.timing === undefined || b.timing === 'clear')) {
+          return { ...b, timing: 'clear' as const, unlocked: true as const };
+        }
+        if (!locked(old) || b.timing === 'flexible' || (old.timing === 'clear' && b.unlocked)) return b;
         if (old.start !== b.start || (old.timing === 'clear' && old.end !== b.end)) {
           throw new z.ZodError([{ code: 'custom', path: ['blocks'], message: 'Protected time changed' }]);
         }

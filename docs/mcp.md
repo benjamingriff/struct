@@ -43,10 +43,10 @@ The SDK verifies JWT access tokens offline with `jwtKey`. It does not check `iss
 - Each edit names one block ID from `get_day` and at least one of `title`, `icon`, `start`, `end` or `done`. Use each ID once.
 - `end` stays put when only `start` changes, so send both to move a block without changing its length.
 - The edits save together or not at all, and only the final schedule has to be valid. Making lunch longer and moving the walk after it works in one call, where two calls would overlap.
-- Locks hold. A `fixed` block keeps its start, and a `clear` block keeps both times and can't be completed. `timing` is refused, so unlocking still takes `set_day` or `update_day`.
+- Locks hold. A `fixed` block keeps its start. A `clear` block keeps both times unless it has `unlocked: true`. Clear time can never be completed. The tool rejects both `timing` and `unlocked`.
 - An ID that isn't on that day returns `unknown_block`, and a stale revision returns `revision_conflict`. Neither saves anything.
 
-To add, remove or unlock blocks, use `set_day` or `update_day`. To change wake or bed, use `update_day`.
+To add, remove or unlock blocks, use `set_day` or `update_day`. To change wake or bed, use `update_day`. Only unlock on request. Use `timing: "flexible"` for a fixed task and `timing: "clear"` with `unlocked: true` to move clear time without converting it to a task. Retained IDs keep their protection when timing is omitted. An unlocked clear interval stays unlocked if a replacement repeats `clear` without the flag.
 
 ## Configuration
 

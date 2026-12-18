@@ -3,9 +3,17 @@ import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import type { Sql } from 'postgres';
 import { ZodError } from 'zod';
+import { plan, type Plan } from '../src/domain/planner.ts';
+import { withLock } from '../src/domain/schedule.ts';
 import { plannerMcp } from './mcp.ts';
 import { mcpOAuth, verifyConnector } from './oauth.ts';
 import { plannerService } from './service.ts';
+
+// Published clients strictly parse every block, including the response to a save.
+function mobileDay(day: Plan, supportsUnlock: boolean) {
+  if (supportsUnlock) return day;
+  return { ...day, blocks: day.blocks.map((b) => (b.unlocked ? withLock(b, true) : b)) };
+}
 
 type ClerkConfig = {
   jwtKey: string;
@@ -77,10 +85,23 @@ export function plannerApi(sql: Sql, { issuer, authorizedParties, publicUrl, ...
     await next();
   });
 
-  app.get('/days/:date', async (c) => c.json(await c.var.planner.day(c.req.param('date'))));
+  app.get('/days/:date', async (c) => {
+    const day = await c.var.planner.day(c.req.param('date'));
+    return c.json(mobileDay(day, c.req.header('X-Planner-Unlocked-Clear') === '1'));
+  });
   app.put('/days', async (c) => {
-    const day = await c.var.planner.saveDay(await c.req.json());
-    return day ? c.json(day) : c.json({ error: 'revision_conflict' }, 409);
+    const supportsUnlock = c.req.header('X-Planner-Unlocked-Clear') === '1';
+    const input = plan.parse(await c.req.json());
+    if (!supportsUnlock && input.revision > 0) {
+      // Restore the field hidden on read. The store still checks revision atomically.
+      const current = await c.var.planner.day(input.date);
+      if (current.revision !== input.revision) return c.json({ error: 'revision_conflict' }, 409);
+      const unlocked = new Set(current.blocks.filter((b) => b.unlocked).map((b) => b.id));
+      // An explicit conversion to a task wins. A block removed and re-added comes back locked.
+      for (const block of input.blocks) if (block.timing === 'clear' && unlocked.has(block.id)) block.unlocked = true;
+    }
+    const day = await c.var.planner.saveDay(input);
+    return day ? c.json(mobileDay(day, supportsUnlock)) : c.json({ error: 'revision_conflict' }, 409);
   });
 
   app.get('/preferences', async (c) => c.json(await c.var.planner.preferences()));
