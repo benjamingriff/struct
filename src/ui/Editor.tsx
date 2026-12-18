@@ -23,6 +23,7 @@ import { Chevron, LineIcon, Lock, Plus, Tick } from './icons.tsx';
 import { ChunkIconCircle } from './rows.tsx';
 import { colors, fonts } from './theme.ts';
 import { TimeWheels } from './Wheel.tsx';
+import { useTextSize } from './textSize.ts';
 
 export type EditorStart = { kind: 'add'; at?: number } | { kind: 'edit' | 'positions' | 'later'; block: Block };
 type Props = {
@@ -183,9 +184,11 @@ function TimeEditor({ initial, cancel, done }: { initial: Span; cancel: () => vo
     setWheels((n) => n + 1);
   };
   const duration = span.end - span.start;
+  // At accessibility text sizes the three fields become rows and the presets wrap, so nothing overlaps.
+  const { stacked } = useTextSize();
   return (
     <Sheet cancel={cancel}>
-      <View style={s.fields}>
+      <View style={!stacked && s.fields}>
         {fields.map(({ key, label }) => {
           return (
             <Pressable
@@ -194,11 +197,11 @@ function TimeEditor({ initial, cancel, done }: { initial: Span; cancel: () => vo
               accessibilityLabel={label + ', ' + fieldText(span, key, true)}
               accessibilityState={{ selected: field === key }}
               onPress={() => show(key)}
-              style={s.field}
+              style={stacked ? s.row : s.field}
             >
-              <Text style={[s.muted, field === key && s.on]}>{label}</Text>
+              <Text style={[s.muted, stacked && s.flex, field === key && s.on]}>{label}</Text>
               <Text style={[s.value, field === key && s.on]}>{fieldText(span, key)}</Text>
-              {field === key ? <View style={s.underline} /> : null}
+              {field === key && !stacked ? <View style={s.underline} /> : null}
             </Pressable>
           );
         })}
@@ -212,7 +215,7 @@ function TimeEditor({ initial, cancel, done }: { initial: Span; cancel: () => vo
         maxHours={field === 'start' ? 23 : 24}
         duration={field === 'duration'}
       />
-      <View style={s.presets}>
+      <View style={[s.presets, stacked && s.wrap]}>
         {presets.map((n) => (
           <Pressable
             key={n}
@@ -223,7 +226,7 @@ function TimeEditor({ initial, cancel, done }: { initial: Span; cancel: () => vo
               setSpanState((now) => setSpan(now, 'duration', n));
               show('duration');
             }}
-            style={s.preset}
+            style={stacked ? s.loose : s.preset}
           >
             <Text style={[s.presetText, duration === n && s.presetOn]}>{formatDuration(n)}</Text>
           </Pressable>
@@ -269,6 +272,8 @@ const s = StyleSheet.create({
   underline: { position: 'absolute', left: '6%', right: '6%', bottom: -1, height: 2, backgroundColor: colors.onDarkAccent },
   presets: { flexDirection: 'row', gap: 4, paddingBottom: 9, borderBottomWidth: 1, borderColor: '#38343D' },
   preset: { flex: 1, height: 44, alignItems: 'center', justifyContent: 'center' },
+  wrap: { flexWrap: 'wrap', justifyContent: 'center', columnGap: 18 },
+  loose: { minHeight: 44, justifyContent: 'center' },
   presetText: { fontSize: 15, fontFamily: fonts.semibold, color: colors.onDarkAccent },
   presetOn: { textDecorationLine: 'underline' },
   check: {
