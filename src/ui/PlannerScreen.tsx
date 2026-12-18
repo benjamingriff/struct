@@ -39,9 +39,9 @@ export function PlannerScreen({ planner, version, openSettings }: Props) {
   const date = clock.selected ?? clock.today;
   const key = dateKey(date);
   const change = (step: -1 | 0 | 1) => {
-    // Held past midnight on today, releasing it shows the new today, which is also the next day.
+    // Held past midnight, step from the day on screen. The new today is still the earliest day it can reach.
     if (waiting) setPinned(false);
-    if (!waiting || clock.selected) setClock((c) => navigateDay(c, step));
+    setClock((c) => navigateDay(waiting ? { ...c, selected: date } : c, step));
     if (!step) setReload((r) => r + 1);
   };
   return (
