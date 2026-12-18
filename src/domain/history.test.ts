@@ -37,7 +37,7 @@ test('a shorter move and clear are atomic, ticks survive in both stacks and a ne
   assert.deepEqual(record(checked, moved.blocks, day, 'edit').redo, []);
 });
 
-test('history only resumes for the same planner, date and revision', () => {
+test('history only resumes for the same date and revision', () => {
   const days = new Map<string, DayHistory>();
   days.set(day.date, { revision: 1, undo: [[]], redo: [day.blocks] });
   assert.equal(historyFor(days, day), days.get(day.date));

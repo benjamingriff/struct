@@ -341,8 +341,10 @@ function Form({ day, now, start, source, save, close }: Omit<Props, 'chunks'> & 
   if (short) return <Shorten source={draft} move={short.move} cancel={() => setShort(null)} accept={() => choose(short)} />;
   if (page === 'order') {
     const targets = destinations(day, block, now);
+    // Opened from a grip with nothing chosen: dismissing returns to Day, not the form.
+    const leave = start.kind === 'positions' && !choice ? close : back;
     return (
-      <Sheet cancel={back}>
+      <Sheet cancel={leave}>
         {targets.map((d, index) => {
           const move = place(day, block, d.key, now);
           const label = position(day, d, index === 0);
@@ -365,7 +367,7 @@ function Form({ day, now, start, source, save, close }: Omit<Props, 'chunks'> & 
           );
         })}
         {!targets.length && <Text style={s.warn}>No positions available</Text>}
-        <Action done onPress={back}>
+        <Action done onPress={leave}>
           Done
         </Action>
       </Sheet>

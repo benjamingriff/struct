@@ -90,11 +90,13 @@ function SelectedDay({ planner, date, now, tomorrow, histories, navigate, openSe
     close();
     saving.current = true;
     setBusy(true);
+    // Show the result while the save is in flight so a released drag does not snap back.
+    setSnapshot({ day: { ...day, blocks } });
+    if (action !== 'tick') begin();
     try {
       const saved = await planner.saveDay({ ...day, blocks });
       setSnapshot({ day: saved });
       histories.set(key, record(history, day.blocks, saved, action));
-      if (action !== 'tick') begin();
     } catch (e) {
       setBaseline(null);
       if (e instanceof PlannerError && [401, 403].includes(e.status)) setSnapshot({ day: null, problem: 'Sign in again' });
