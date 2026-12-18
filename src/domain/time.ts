@@ -1,6 +1,14 @@
 import { DAY_END } from './schedule.ts';
 
-// Minutes since local midnight. Only an interval end can be 1440 (24:00).
+/**
+ * Minutes since local midnight, read from the wall clock. Only an interval end can be 1440 (24:00).
+ *
+ * Clock changes are not modelled: every day has 1440 minutes. On a UK spring-forward day the clock skips
+ * 01:00 to 02:00, so a block inside that hour never becomes current and one across it shows an hour more left than
+ * remains until the jump. On a fall-back day 01:00 to 02:00 repeats, so `now` steps back an hour: an ended block in
+ * that hour returns as current and progress runs backwards. Anything that needs a real instant, such as a reminder,
+ * must convert date and minutes itself and decide what a skipped or repeated time means.
+ */
 export type Minutes = number;
 
 /** "7:05", "18:30". 24-hour, no leading zero on the hour. */

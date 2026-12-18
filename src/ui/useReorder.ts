@@ -182,8 +182,9 @@ export function useReorder({ day, now, enabled, gestureRef, setHolding, begin, s
     if (!enabled) return {};
     return {
       accessible: !!tap,
+      // iOS activates through onAccessibilityTap and would list a declared 'activate' as a custom action of that name.
       onAccessibilityTap: tap,
-      accessibilityActions: tap ? [{ name: 'activate' }] : undefined,
+      accessibilityActions: tap && Platform.OS !== 'ios' ? [{ name: 'activate' }] : undefined,
       onAccessibilityAction: tap,
       ...(Platform.OS === 'web' && tap
         ? {
