@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fitSpan, formatPaddedClock, setSpan, spanValue } from './time.ts';
+import { fitSpan, formatPaddedClock, setSpan, spanValue, spokenDuration } from './time.ts';
 
 test('settings show zero-padded clocks, including a 24:00 bedtime', () => {
   assert.deepEqual([390, 1350, 1440].map(formatPaddedClock), ['06:30', '22:30', '24:00']);
@@ -30,4 +30,8 @@ test('opening a field brings only a value its wheel cannot show into range', () 
   assert.deepEqual(fitSpan({ start: 750, end: 1440 }, 'end'), { start: 750, end: 1440 });
   assert.deepEqual(fitSpan({ start: 750, end: 1470 }, 'duration'), { start: 750, end: 1470 });
   assert.deepEqual(fitSpan({ start: 600, end: 540 }, 'start'), { start: 600, end: 540 });
+});
+
+test('VoiceOver hears durations in words, never "45m"', () => {
+  assert.deepEqual([1, 45, 60, 135, 61].map(spokenDuration), ['1 minute', '45 minutes', '1 hour', '2 hours 15 minutes', '1 hour 1 minute']);
 });

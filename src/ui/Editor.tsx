@@ -4,7 +4,18 @@ import { interval } from '../domain/edit.ts';
 import { destinations, place, type Destination, type Placement } from '../domain/placement.ts';
 import { plan, type Plan, type Chunk } from '../domain/planner.ts';
 import { firstFree, locked, moveLater, withLock } from '../domain/schedule.ts';
-import { fitSpan, formatClock, formatDuration, formatPaddedClock, setSpan, spanValue, type Span, type SpanField } from '../domain/time.ts';
+import {
+  fitSpan,
+  formatClock,
+  formatDuration,
+  formatPaddedClock,
+  setSpan,
+  spanValue,
+  spokenDuration,
+  spokenInterval,
+  type Span,
+  type SpanField,
+} from '../domain/time.ts';
 import type { Block } from '../domain/types.ts';
 import { IconChoices } from './IconChoices.tsx';
 import { Sheet } from './Sheet.tsx';
@@ -29,16 +40,20 @@ function Action({
   primary,
   disabled,
   done,
+  label,
 }: {
   children: ReactNode;
   onPress: () => void;
   primary?: boolean;
   disabled?: boolean;
   done?: boolean;
+  /** What VoiceOver says, when the visible text would read badly. */
+  label?: string;
 }) {
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={label}
       onPress={onPress}
       disabled={disabled}
       style={[s.row, (done || primary) && s.centered, primary && s.primary, disabled && s.disabled]}
@@ -76,7 +91,7 @@ function Library({
         </>
       )}
       {list?.map((c) => (
-        <Action key={c.id} onPress={() => choose(c)}>
+        <Action key={c.id} label={c.title + ', ' + spokenDuration(c.duration)} onPress={() => choose(c)}>
           <ChunkIconCircle block={c} />
           <Text style={[s.body, s.flex]}>{c.title}</Text>
           <Text style={s.muted}>{formatDuration(c.duration)}</Text>
@@ -150,10 +165,11 @@ const fields: { key: SpanField; label: string }[] = [
 const presets = [15, 30, 45, 60, 90];
 
 // The exact value, even an invalid one like 25:30. Only a negative value, from an end before the start, has no reading.
-function fieldText(span: Span, field: SpanField) {
+function fieldText(span: Span, field: SpanField, spoken = false) {
   const value = spanValue(span, field);
-  if (value < 0) return '–';
-  return field === 'duration' ? formatDuration(value) : formatPaddedClock(value);
+  if (value < 0) return spoken ? 'none' : '–';
+  if (field !== 'duration') return formatPaddedClock(value);
+  return spoken ? spokenDuration(value) : formatDuration(value);
 }
 
 function TimeEditor({ initial, cancel, done }: { initial: Span; cancel: () => void; done: (span: Span) => void }) {
@@ -175,7 +191,7 @@ function TimeEditor({ initial, cancel, done }: { initial: Span; cancel: () => vo
             <Pressable
               key={key}
               accessibilityRole="button"
-              accessibilityLabel={label + ', ' + fieldText(span, key)}
+              accessibilityLabel={label + ', ' + fieldText(span, key, true)}
               accessibilityState={{ selected: field === key }}
               onPress={() => show(key)}
               style={s.field}
@@ -201,7 +217,7 @@ function TimeEditor({ initial, cancel, done }: { initial: Span; cancel: () => vo
           <Pressable
             key={n}
             accessibilityRole="button"
-            accessibilityLabel={'Duration ' + formatDuration(n)}
+            accessibilityLabel={spokenDuration(n)}
             accessibilityState={{ selected: duration === n }}
             onPress={() => {
               setSpanState((now) => setSpan(now, 'duration', n));
@@ -274,14 +290,21 @@ export function Shorten({ source, move, cancel, accept }: { source: Block; move:
   const next = blocks.find((b) => b.start >= block.end);
   return (
     <Sheet cancel={cancel}>
-      <View style={[s.name, s.identity]}>
+      <View
+        style={[s.name, s.identity]}
+        accessible
+        accessibilityLabel={`${block.title}, shorten from ${spokenDuration(source.end - source.start)} to ${spokenDuration(block.end - block.start)}`}
+      >
         {block.timing === 'clear' ? <Lock color={colors.onDarkAccent} /> : <ChunkIconCircle block={block} size={32} />}
         <Text style={[s.body, s.flex]}>{block.title}</Text>
         <Text style={s.muted}>
           <Text style={s.struck}>{lengthText(source)}</Text> → <Text style={s.body}>{lengthText(block)}</Text>
         </Text>
       </View>
-      <Text style={s.caption}>
+      <Text
+        style={s.caption}
+        accessibilityLabel={spokenInterval(block.start, block.end) + ', ' + (next ? 'before ' + next.title : 'before bedtime')}
+      >
         {interval(block)} · {next ? 'Before ' + next.title : 'Before bedtime'}
       </Text>
       <Action primary onPress={accept}>

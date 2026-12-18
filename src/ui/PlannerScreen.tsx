@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { PanResponder, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, PanResponder, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { loadDay, type Planner, type Snapshot } from '../data/days.ts';
 import { PlannerError } from '../data/planner.ts';
@@ -41,6 +41,13 @@ export function PlannerScreen({ planner, version, openSettings }: Props) {
   const clock = waiting ? held : live;
   const date = clock.selected ?? clock.today;
   const key = dateKey(date);
+  // Say the new date after a swipe, an arrow or midnight. VoiceOver focus stays where it was.
+  const title = formatDayTitle(date);
+  const shown = useRef(title);
+  useEffect(() => {
+    if (shown.current !== title) AccessibilityInfo.announceForAccessibility(title);
+    shown.current = title;
+  }, [title]);
   const change = (step: -1 | 0 | 1) => {
     // Held past midnight, step from the day on screen. The new today is still the earliest day it can reach.
     if (waiting) setPinned(false);
@@ -127,6 +134,9 @@ function SelectedDay({ planner, date, now, tomorrow, histories, navigate, openSe
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const disabled = !day || readOnly || !!preview || holding;
+  // A long press on today's title previews other times of day.
+  const previewable = !editing && now >= 0 && !!day;
+  const togglePreview = () => day && setPreview(preview ? null : { minute: now, blocks: day.blocks });
   const color = '#fff';
   const header = (
     <View style={[s.header, { paddingTop: insets.top + 2 }]} pointerEvents={busy || holding ? 'none' : 'auto'}>
@@ -174,9 +184,14 @@ function SelectedDay({ planner, date, now, tomorrow, histories, navigate, openSe
           style={s.date}
           disabled={holding || busy}
           accessibilityRole="button"
+          accessibilityLabel={formatDayTitle(date) + (now >= 0 ? ', today' : '')}
+          accessibilityActions={[
+            ...(now < 0 ? [{ name: 'today', label: 'Back to today' }] : []),
+            ...(previewable ? [{ name: 'preview', label: 'Preview other times' }] : []),
+          ]}
+          onAccessibilityAction={(e) => (e.nativeEvent.actionName === 'preview' ? togglePreview() : navigate(0))}
           onPress={() => navigate(0)}
-          accessibilityHint={!editing && now >= 0 ? 'Tap for today. Long-press to preview other times.' : 'Return to today'}
-          onLongPress={!editing && now >= 0 && day ? () => setPreview(preview ? null : { minute: now, blocks: day.blocks }) : undefined}
+          onLongPress={previewable ? togglePreview : undefined}
         >
           <Text style={[s.title, { color }, width < 380 && { fontSize: 18 }]} numberOfLines={1} adjustsFontSizeToFit>
             {formatDayTitle(date)}
@@ -236,7 +251,13 @@ function SelectedDay({ planner, date, now, tomorrow, histories, navigate, openSe
           <View style={[s.footer, { paddingBottom: insets.bottom + 4 }]}>
             {controls}
             <View style={s.grow} />
-            <Pressable accessibilityRole="button" style={s.control} disabled={busy || holding} onPress={() => setBaseline(null)}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Done editing"
+              style={s.control}
+              disabled={busy || holding}
+              onPress={() => setBaseline(null)}
+            >
               <Text style={s.label}>Done</Text>
             </Pressable>
           </View>

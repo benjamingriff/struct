@@ -4,7 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { nudge, type Preview } from '../domain/day.ts';
 import { buildDay, type Row } from '../domain/timeline.ts';
-import { formatClock, formatDuration } from '../domain/time.ts';
+import { formatClock, formatDuration, spokenDuration } from '../domain/time.ts';
 import { interval } from '../domain/edit.ts';
 import { locked } from '../domain/schedule.ts';
 import type { Plan } from '../domain/planner.ts';
@@ -13,7 +13,8 @@ import { colors, fonts } from './theme.ts';
 import { LineIcon, Lock } from './icons.tsx';
 import { CheckButton, ChunkIconCircle, DayMarker, EarlierSummary, Progress, Rail, timeline as t } from './rows.tsx';
 import { Shorten, type EditorStart } from './Editor.tsx';
-import { useReorder } from './useReorder.ts';
+import { useReorder, type RowAction } from './useReorder.ts';
+import { blockLabel, freeLabel, markerLabel } from './labels.ts';
 import { useReduceMotion } from './useReduceMotion.ts';
 import type { Bounds } from './targets.ts';
 
@@ -51,6 +52,7 @@ export function DayScreen(props: Props) {
     const old = original.get(block.id);
     const changedLength = old && old.end - old.start !== block.end - block.start;
     const was = old && (old.start !== block.start ? formatClock(old.start) : changedLength ? formatDuration(old.end - old.start) : null);
+    const spokenWas = was && old && (old.start !== block.start ? was : spokenDuration(old.end - old.start));
     const changed = baseline && (!old || was || old.title !== block.title || old.icon !== block.icon || locked(old) !== locked(block));
     const moving = drag?.source?.id === block.id;
     const source = moving ? drag?.source : undefined;
@@ -60,14 +62,22 @@ export function DayScreen(props: Props) {
     const remaining = formatDuration(r?.left ?? 0) + ' left';
     const movable = block.start >= now;
     const open = () => edit({ kind: 'edit', block });
+    const later = !r && !block.done && !locked(block) && enabled;
+    const tickable = !editing && !clear;
+    // The rotor's alternatives to the tick, the drag and the Later button.
+    const actions: RowAction[] = [
+      ...(tickable ? [{ name: 'tick', label: block.done ? 'Mark not done' : 'Mark done', run: () => onTick(block.id) }] : []),
+      ...(movable ? [{ name: 'order', label: 'Change order', run: () => edit({ kind: 'positions', block }) }] : []),
+      ...(later ? [{ name: 'later', label: 'Move later', run: () => edit({ kind: 'later', block }) }] : []),
+    ];
     return (
       <View style={[s.task, !clear && r && t.task]}>
         {moving && <View pointerEvents="none" style={[s.lift, shortened && s.warning]} />}
         <View
           style={[t.row, s.grow, s.stretch]}
           accessibilityRole="button"
-          accessibilityLabel={'Edit ' + block.title + ' at ' + formatClock(block.start) + (locked(block) ? ', fixed' : '')}
-          {...handlers(open, movable ? block : undefined)}
+          accessibilityLabel={blockLabel(block, { left: r?.current ? r.left : undefined, was: spokenWas })}
+          {...handlers(open, movable ? block : undefined, false, actions)}
         >
           <Text style={[t.time, accent]}>{formatClock(block.start)}</Text>
           <Rail>{clear ? <Text style={[t.small, accent]}>Ⅱ</Text> : <ChunkIconCircle block={block} />}</Rail>
@@ -95,17 +105,22 @@ export function DayScreen(props: Props) {
             ) : null}
           </View>
         </View>
-        {!r && !block.done && !locked(block) && enabled && (
-          <Pressable accessibilityRole="button" disabled={!!drag} onPress={() => edit({ kind: 'later', block })}>
+        {later && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={'Move ' + block.title + ' later'}
+            disabled={!!drag}
+            onPress={() => edit({ kind: 'later', block })}
+          >
             <Text style={t.action}>Later</Text>
           </Pressable>
         )}
-        {!editing && !clear ? (
+        {tickable ? (
           <CheckButton
             done={block.done}
             current={r?.current}
             onPress={!readOnly || preview ? () => onTick(block.id) : undefined}
-            label={block.title}
+            label={block.title + ' done'}
           />
         ) : editing && movable ? (
           <View
@@ -133,7 +148,8 @@ export function DayScreen(props: Props) {
         <View
           style={[t.row, active && s.active]}
           accessibilityRole="button"
-          accessibilityLabel={'Add at ' + formatClock(at) + ', ' + free}
+          accessibilityLabel={freeLabel(at, active ? r.until : r.to, active)}
+          accessibilityHint={active ? 'Adds a block' : undefined}
           {...handlers(() => edit({ kind: 'add', at }))}
         >
           <Text style={[t.time, active && t.accent]}>{formatClock(at)}</Text>
@@ -259,7 +275,7 @@ function Slide({
 
 function Marker({ kind, at, line = 'none' }: { kind: 'wake' | 'bed'; at: number; line?: 'below' | 'above' | 'none' }) {
   return (
-    <View style={t.row}>
+    <View style={t.row} accessible accessibilityLabel={markerLabel(kind, at)}>
       <Text style={t.time}>{formatClock(at)}</Text>
       <Rail line={line}>
         <DayMarker kind={kind} />
