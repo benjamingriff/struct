@@ -1,6 +1,6 @@
 # struct
 
-A daily time-blocking planner for iPhone. Day follows the plan. Tap Plan to unlock the ordered Planning list and Done to return.
+A daily time-blocking planner for iPhone. Follow and edit your plan on one timeline.
 
 Built with Expo (React Native, TypeScript). No Mac is needed to develop, test on a phone, or release.
 
@@ -20,15 +20,16 @@ Built with Expo (React Native, TypeScript). No Mac is needed to develop, test on
 The app keeps one personal planner on the device in SQLite and needs no account or credentials. Tap the person icon at the top left for settings:
 
 - **Wake up** and **Bedtime** set the bounds for days you haven't saved yet. Saved days keep their own times.
-- **Reusable chunks** lists the templates Planning offers under Add block. Add, rename, change the icon or length, or delete them. Scheduled blocks keep their own details.
+- **Reusable chunks** lists the templates available under Add block. Add, rename, change the icon or length, or delete them. Scheduled blocks keep their own details.
 - **Connect account** is optional and only works in a build configured for sign-in. See [Accounts](#accounts).
 
-In Day and Planning:
+## Day
 
-- Tick a task in Day, including tasks under Earlier. Time passing never completes it.
-- In Planning, open Earlier and choose Later on an unfinished flexible task. Review the next available time before applying. Undo restores the schedule and keeps your ticks.
-- In Planning, tap a free interval or Add block to schedule a reusable chunk, a one-off or protected time. Editing a copy leaves its template alone.
-- Drag a grip or use Change order. Review the recalculated times before applying. Fixed starts and protected breaks stay put. Tap a block to change its name or icon, set start, end or duration with the wheels, or remove it. Turn off Fixed start before moving a locked task.
+- Tick a task, including tasks under Earlier. Time passing never completes it. Choose Later on a missed flexible task to review the next available time.
+- Tap Add block or a free interval for a one-off, a copy of a saved chunk or a locked break. Editing a copy leaves its template alone.
+- Tap a block to rename, change its icon, set a fixed start or remove it. Time links start, end and duration. Done on the wheels returns to the draft. Save applies the whole draft.
+- Hold an upcoming block and drag it, or use Change order in its editor. Aim for the upper or lower half of a gap to align with its start or end. Flexible neighbours can shift. Deliberately moving a locked block unlocks it. Kept-clear time stays separate from tasks. A shorter move needs confirmation.
+- Undo and Redo cover the whole change and preserve later ticks. Done on the timeline restores completion circles. The ellipsis also offers Undo, Redo and Clear day. Clearing removes every block on this date, including protected time and completed tasks. One Undo restores them. History lasts while the planner is open and resets for a day changed elsewhere.
 - Long-press today's date for a time preview. Preview ticks never save. Tap Live or change dates to leave.
 - Navigate from today forward. Tap the date to return to today and reload. Nothing rolls into tomorrow automatically.
 
@@ -62,7 +63,7 @@ curl -H "Authorization: Bearer $TOKEN" http://127.0.0.1:8787/days/2026-12-01
 | GET /chunks, PUT /chunks | List chunks or upsert one `{ id, title, icon, duration }`. Duration is in minutes. |
 | DELETE /chunks/:id | Removes a template and returns 204. |
 
-Types and strict schemas live in `src/domain/planner.ts`. A Plan contains `{ date, revision, wake, bed, blocks }`. Each block is `{ id, title, icon, start, end, done, timing? }`. Omitted timing means `flexible`. A `fixed` start stays put. A `clear` interval is protected and must have `done: false`. MCP preserves locks on existing IDs when timing is omitted. A full block list still removes omitted IDs, including locked blocks. Explicitly set `flexible` to unlock before moving a locked block. Assign a new block ID when scheduling a chunk. Send explicit completion only. Invalid requests return 400. On 409 reload the day and reconcile edits before saving again. Never automatically retry against a newer revision.
+Types and strict schemas live in `src/domain/planner.ts`. A Plan contains `{ date, revision, wake, bed, blocks }`. Each block is `{ id, title, icon, start, end, done, timing?, unlocked? }`. Omitted timing means `flexible`. A `fixed` start stays put. A `clear` interval must have `done: false`. It stays locked unless it has `unlocked: true`. Only clear intervals accept that flag. See [client compatibility and rollout](docs/personal-planner.md#rolling-out-movable-clear-time). MCP preserves locks on existing IDs when timing is omitted. A full block list still removes omitted IDs, including locked blocks. To move a fixed task, explicitly set `flexible`. For a kept-clear interval, retain `clear` and set `unlocked: true`. Assign a new block ID when scheduling a chunk. Send explicit completion only. Invalid requests return 400. On 409 reload the day and reconcile edits before saving again. Never automatically retry against a newer revision.
 
 - **Mobile** creates `mobilePlanner(baseUrl, { userId, getToken })` from `src/data/planner.ts` for the active Clerk session. Pass the base URL without a trailing slash. Use `day(date)` and `saveDay(plan)` online. Read `cachedDay(date)` explicitly offline. It returns the last cached snapshot or null. Cache keys include server, account and date. Drop the adapter and displayed state on account change. Writes require a connection. HTTP failures throw `PlannerError` with a status code.
 - **Auth** in `server/api.ts` verifies Clerk session tokens locally with the issuer and public key. REST routes accept only session tokens, so connector OAuth tokens get 401 there. Missing or invalid sessions return 401. The optional `X-Planner-Account` header protects against session changes (403 on mismatch). Only the verified user ID determines ownership.
@@ -105,9 +106,9 @@ Resolve “tomorrow” in the person's local calendar and send YYYY-MM-DD. Use w
 
 ## Layout
 
-- `src/domain/` contains plain TypeScript for Day state (`day.ts`), schedule validation and Later (`schedule.ts`) and timeline layout (`timeline.ts`).
-- `src/ui/`: the Day and Planning screens, which share the timeline rows in `rows.tsx`, and settings in `Settings.tsx`.
-- [Design archive](designs/archive/README.md) includes screenshots of Day and Planning, earlier designs and interactive prototypes.
+- `src/domain/` contains plain TypeScript for Day state (`day.ts`), scheduling and Later (`schedule.ts`), placement (`placement.ts`), history (`history.ts`) and timeline layout (`timeline.ts`).
+- `src/ui/`: the Day timeline, block editor, gesture handling and settings.
+- [Design archive](designs/archive/README.md) includes the [approved Day interactions](designs/archive/direct-editing/README.md), earlier designs and interactive prototypes.
 
 ## Accounts
 

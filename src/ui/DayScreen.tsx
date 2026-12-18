@@ -1,38 +1,159 @@
-import { useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { type ViewInstance, Animated, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { nudge, type Preview } from '../domain/day.ts';
 import { buildDay, type Row } from '../domain/timeline.ts';
 import { formatClock, formatDuration } from '../domain/time.ts';
-import type { Block, DayPlan } from '../domain/types.ts';
+import { interval } from '../domain/edit.ts';
+import { locked } from '../domain/schedule.ts';
+import type { Plan } from '../domain/planner.ts';
+import type { Block } from '../domain/types.ts';
 import { colors, fonts } from './theme.ts';
-import { Lock } from './icons.tsx';
+import { LineIcon, Lock } from './icons.tsx';
 import { CheckButton, ChunkIconCircle, DayMarker, EarlierSummary, Progress, Rail, timeline as t } from './rows.tsx';
+import { Shorten, type EditorStart } from './Editor.tsx';
+import { useReorder } from './useReorder.ts';
+import type { Bounds } from './targets.ts';
 
 type Props = {
-  header: ReactNode;
-  plan: DayPlan;
+  day: Plan;
   now: number;
   onTick: (id: string) => void;
   readOnly: boolean;
   preview: Preview | null;
   setPreview: (preview: Preview | null) => void;
   emptyLabel: string;
-  startPlanning: () => void;
+  baseline: Block[] | null;
+  edit: (start: EditorStart) => void;
+  gestureRef: RefObject<boolean>;
+  setHolding: (value: boolean) => void;
+  begin: () => void;
+  save: (blocks: Block[]) => void;
 };
 
-/** The locked Day mode: the plan from now to bedtime on Planning's timeline, with ticks and live progress but no editing. */
-export function DayScreen({ header, plan, now, onTick, readOnly, preview, setPreview, emptyLabel, startPlanning }: Props) {
+export function DayScreen(props: Props) {
+  const { day, now, preview, setPreview, baseline, onTick, readOnly, edit, emptyLabel } = props;
   const { bottom } = useSafeAreaInsets();
   const [earlierOpen, setEarlierOpen] = useState(false);
-  const tick = readOnly ? undefined : onTick;
-  const { earlier, rows } = buildDay(plan, now);
+  const enabled = !preview && !readOnly;
+  const { scroll, follow, drag, handlers, cancel, accept, measure, layout, size, scrolled } = useReorder({ ...props, enabled });
+  const editing = !!baseline || !!drag;
+  const blocks = drag?.move?.blocks ?? preview?.blocks ?? day.blocks;
+  const { earlier, rows } = buildDay({ ...day, blocks }, now);
+  const original = new Map(baseline?.map((b) => [b.id, b]));
+  const bottomSpace = bottom + 16;
 
+  function task(block: Block, r?: Extract<Row, { kind: 'block' }>) {
+    const clear = block.timing === 'clear';
+    const old = original.get(block.id);
+    const changedLength = old && old.end - old.start !== block.end - block.start;
+    const was = old && (old.start !== block.start ? formatClock(old.start) : changedLength ? formatDuration(old.end - old.start) : null);
+    const changed = baseline && (!old || was || old.title !== block.title || old.icon !== block.icon || locked(old) !== locked(block));
+    const moving = drag?.source?.id === block.id;
+    const source = moving ? drag?.source : undefined;
+    const shortened = moving && drag?.move?.kind === 'shorten';
+    const accent = shortened ? s.red : (clear || r?.current || moving || !!changed) && t.accent;
+    const length = formatDuration(block.end - block.start);
+    const remaining = formatDuration(r?.left ?? 0) + ' left';
+    const movable = block.start >= now;
+    const open = () => edit({ kind: 'edit', block });
+    return (
+      <View style={[s.task, !clear && r && t.task]}>
+        {moving && <View pointerEvents="none" style={[s.lift, shortened && s.warning]} />}
+        <View
+          style={[t.row, s.grow, s.stretch]}
+          accessibilityRole="button"
+          accessibilityLabel={'Edit ' + block.title + ' at ' + formatClock(block.start) + (locked(block) ? ', fixed' : '')}
+          {...handlers(open, movable ? block : undefined)}
+        >
+          <Text style={[t.time, accent]}>{formatClock(block.start)}</Text>
+          <Rail>{clear ? <Text style={[t.small, accent]}>Ⅱ</Text> : <ChunkIconCircle block={block} />}</Rail>
+          <View style={s.details}>
+            <View style={s.mainline}>
+              <Text style={[clear ? t.small : t.name, s.grow, (clear || r?.current) && t.accent, block.done && t.done]} numberOfLines={1}>
+                {clear ? length + ' kept clear' : block.title}
+              </Text>
+              {shortened && source && (
+                <Text style={[t.small, s.transparent]}>
+                  <Text style={t.done}>{formatDuration(source.end - source.start)}</Text> →
+                </Text>
+              )}
+              {r && (!clear || shortened) && (
+                <Text style={[t.small, moving && s.transparent, (r.current || moving || changedLength) && s.left, shortened && s.red]}>
+                  {r.current && !moving ? remaining : length}
+                </Text>
+              )}
+            </View>
+            {r?.current && <Progress value={r.progress} label={block.title} text={clear ? length + ' kept clear' : remaining} />}
+            {moving && drag?.move ? (
+              <Text style={[s.was, shortened && s.red]}>{interval(block)}</Text>
+            ) : was ? (
+              <Text style={s.was}>Was {was}</Text>
+            ) : null}
+          </View>
+        </View>
+        {!r && !block.done && !locked(block) && enabled && (
+          <Pressable accessibilityRole="button" disabled={!!drag} onPress={() => edit({ kind: 'later', block })}>
+            <Text style={t.action}>Later</Text>
+          </Pressable>
+        )}
+        {!editing && !clear ? (
+          <CheckButton
+            done={block.done}
+            current={r?.current}
+            onPress={!readOnly ? () => onTick(block.id) : undefined}
+            label={block.title}
+          />
+        ) : editing && movable ? (
+          <View
+            accessibilityRole="button"
+            accessibilityLabel={'Move ' + block.title}
+            style={[s.grip, moving && s.hiddenGrip]}
+            {...handlers(() => edit({ kind: 'positions', block }), block, true)}
+          >
+            {locked(block) ? <Lock color={colors.onDarkAccent} /> : <LineIcon name="grip" color={colors.muted} />}
+          </View>
+        ) : (
+          !moving && <View style={t.handle}>{locked(block) && <Lock color={colors.onDarkAccent} />}</View>
+        )}
+      </View>
+    );
+  }
+
+  function row(r: Row) {
+    if (r.kind === 'block') return task(r.block, r);
+    if (r.kind === 'gap' || r.kind === 'now') {
+      const active = r.kind === 'now';
+      const at = active ? r.at : r.from;
+      const free = formatDuration((active ? r.until : r.to) - at) + ' free';
+      return (
+        <View
+          style={[t.row, active && s.active]}
+          accessibilityRole="button"
+          accessibilityLabel={'Add at ' + formatClock(at) + ', ' + free}
+          {...handlers(() => edit({ kind: 'add', at }))}
+        >
+          <Text style={[t.time, active && t.accent]}>{formatClock(at)}</Text>
+          <Rail>
+            <Text style={t.small}>○</Text>
+          </Rail>
+          <View style={s.details}>
+            <Text style={[t.small, active && t.accent]}>{free}</Text>
+            {active && <Progress value={r.progress} label={'Free until ' + formatClock(r.until)} text={free} />}
+          </View>
+          {active && <View style={t.handle} />}
+        </View>
+      );
+    }
+    return <Marker kind={r.kind} at={r.at} line={r.kind === 'wake' ? 'below' : 'above'} />;
+  }
+
+  // Keep the remainder of the same gap mounted as it trades places with the moving block.
+  let previous: string | null = null;
   return (
     <View style={s.root}>
       <StatusBar style="light" />
-      {header}
       {preview ? (
         <View style={s.preview}>
           {[-60, -15, 15, 60].map((delta) => (
@@ -46,105 +167,90 @@ export function DayScreen({ header, plan, now, onTick, readOnly, preview, setPre
           <PreviewButton text="Live" onPress={() => setPreview(null)} />
         </View>
       ) : null}
-      <ScrollView contentContainerStyle={[s.list, { paddingBottom: bottom + 16 }]} showsVerticalScrollIndicator={false}>
-        {!plan.blocks.length ? (
-          <>
-            {now < plan.wake ? <Marker kind="wake" at={plan.wake} /> : null}
+
+      <ScrollView
+        ref={scroll}
+        scrollEnabled={!drag}
+        removeClippedSubviews={false}
+        showsVerticalScrollIndicator={false}
+        onLayout={layout}
+        onContentSizeChange={size}
+        onScroll={(e) => scrolled(e.nativeEvent.contentOffset.y)}
+        scrollEventThrottle={16}
+        contentContainerStyle={[s.list, { paddingBottom: bottomSpace, minHeight: drag?.minHeight }]}
+      >
+        {earlier.length > 0 && (
+          <EarlierSummary blocks={earlier} open={earlierOpen} onToggle={() => !drag && setEarlierOpen(!earlierOpen)} />
+        )}
+        {earlierOpen && earlier.map((b) => <View key={b.id}>{task(b)}</View>)}
+        {!blocks.length ? (
+          <View style={s.grow} {...handlers()}>
+            {now < day.wake && <Marker kind="wake" at={day.wake} />}
             <View style={s.empty}>
               <Text style={s.emptyTitle}>{emptyLabel}</Text>
-              {!preview ? (
-                <Pressable accessibilityRole="button" onPress={startPlanning}>
-                  <Text style={t.action}>Start planning</Text>
-                </Pressable>
-              ) : null}
             </View>
-            <Marker kind="bed" at={plan.bed} />
-          </>
+            <Marker kind="bed" at={day.bed} />
+          </View>
         ) : (
-          <>
-            {earlier.length ? <EarlierSummary blocks={earlier} open={earlierOpen} onToggle={() => setEarlierOpen(!earlierOpen)} /> : null}
-            {earlierOpen && earlier.map((b) => <Task key={'past-' + b.id} block={b} past onTick={tick && (() => tick(b.id))} />)}
-            {rows.map((r) => (
-              <DayRow key={r.key} row={r} onTick={tick} />
-            ))}
-          </>
+          rows.map((r, i) => {
+            if (r.kind === 'block' && r.block.id !== drag?.move?.block.id) previous = r.block.id;
+            const gap = r.kind === 'gap' || r.kind === 'now';
+            const key = gap ? JSON.stringify(['free', previous]) : r.key;
+            return (
+              <Slide
+                key={key}
+                animate={!!drag?.move}
+                follow={r.kind === 'block' && drag?.source?.id === r.block.id ? follow : undefined}
+                measure={(b) => {
+                  if (i === 0) measure('top', r.kind === 'wake' ? b.y + b.height : b.y);
+                  if (r.kind === 'bed') measure('bottom', b.y);
+                  return r.kind === 'block' ? measure('block', b, r.block.id) : 0;
+                }}
+              >
+                {row(r)}
+              </Slide>
+            );
+          })
         )}
+        {!!blocks.length && <View style={s.grow} {...handlers()} />}
       </ScrollView>
+      {drag?.confirm && drag.source && drag.move && <Shorten source={drag.source} move={drag.move} cancel={cancel} accept={accept} />}
     </View>
   );
 }
 
-function DayRow({ row: r, onTick }: { row: Row; onTick?: (id: string) => void }) {
-  switch (r.kind) {
-    case 'wake':
-    case 'bed':
-      return <Marker kind={r.kind} at={r.at} line={r.kind === 'wake' ? 'below' : 'above'} />;
-    case 'gap':
-      return (
-        <View style={t.row}>
-          <Text style={t.time}>{formatClock(r.from)}</Text>
-          <Rail>
-            <Text style={t.small}>○</Text>
-          </Rail>
-          <Text style={[t.small, s.grow]}>{formatDuration(r.to - r.from)} free</Text>
-        </View>
-      );
-    case 'now': {
-      const free = formatDuration(r.until - r.at) + ' free';
-      return (
-        <View style={[t.row, s.active]}>
-          <Text style={[t.time, t.accent]}>{formatClock(r.at)}</Text>
-          <Rail>
-            <Text style={t.small}>○</Text>
-          </Rail>
-          <View style={s.details}>
-            <Text style={[t.small, t.accent]}>{free}</Text>
-            <Progress value={r.progress} label={'Free until ' + formatClock(r.until)} text={free} />
-          </View>
-          <View style={t.handle} />
-        </View>
-      );
-    }
-    case 'block':
-      return <Task block={r.block} current={r.current} progress={r.progress} left={r.left} onTick={onTick && (() => onTick(r.block.id))} />;
-  }
-}
-
-type TaskProps = { block: Block; current?: boolean; progress?: number; left?: number; past?: boolean; onTick?: () => void };
-
-/** A planned block. The current one turns lilac, counts down and shows its elapsed time. Kept-clear time can't be ticked. */
-function Task({ block, current = false, progress = 0, left = 0, past = false, onTick }: TaskProps) {
-  const clear = block.timing === 'clear';
-  const accent = (current || clear) && t.accent;
-  const length = formatDuration(block.end - block.start);
-  const remaining = formatDuration(left) + ' left';
+function Slide({
+  children,
+  measure,
+  animate,
+  follow,
+}: {
+  children: ReactNode;
+  measure: (box: Bounds) => number;
+  animate: boolean;
+  follow?: Animated.Value;
+}) {
+  const ref = useRef<ViewInstance>(null);
+  const previous = useRef<number | null>(null);
+  const [translateY] = useState(() => new Animated.Value(0));
+  const offset = useMemo(() => (follow ? Animated.add(translateY, follow) : translateY), [translateY, follow]);
+  // Read untransformed positions before paint. A swap changes position without resizing the row.
+  useLayoutEffect(() => {
+    const node = ref.current;
+    if (!node) return;
+    const y = node.offsetTop;
+    const correction = measure({ y, height: node.offsetHeight });
+    const old = previous.current;
+    previous.current = y;
+    if (animate && old !== null && old !== y) {
+      translateY.setValue(old - y + correction);
+      Animated.timing(translateY, { toValue: 0, duration: 155, useNativeDriver: Platform.OS !== 'web' }).start();
+    } else if (!animate && old !== y) translateY.setValue(0);
+  });
   return (
-    <View style={[t.row, current && s.active, !clear && !past && t.task]}>
-      <Text style={[t.time, accent]}>{formatClock(block.start)}</Text>
-      <Rail>{clear ? <Text style={[t.small, accent]}>Ⅱ</Text> : <ChunkIconCircle block={block} />}</Rail>
-      <View style={s.details}>
-        <View style={s.mainline}>
-          {clear ? (
-            <Text style={[t.small, s.grow, accent]}>{length} kept clear</Text>
-          ) : (
-            <>
-              <Text style={[t.name, accent, block.done && t.done]} numberOfLines={1}>
-                {block.title}
-              </Text>
-              {past ? null : <Text style={[t.small, current && s.left]}>{current ? remaining : length}</Text>}
-            </>
-          )}
-        </View>
-        {current ? <Progress value={progress} label={block.title} text={clear ? length + ' kept clear' : remaining} /> : null}
-      </View>
-      {clear ? (
-        <View style={t.handle}>
-          <Lock color={colors.onDarkAccent} />
-        </View>
-      ) : (
-        <CheckButton done={block.done} current={current} onPress={onTick} label={block.title} />
-      )}
-    </View>
+    <Animated.View ref={ref} style={{ zIndex: follow ? 1 : 0, transform: [{ translateY: offset }] }}>
+      {children}
+    </Animated.View>
   );
 }
 
@@ -171,6 +277,31 @@ const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#000' },
   list: { paddingHorizontal: 18, flexGrow: 1 },
   grow: { flex: 1 },
+  task: { flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 44 },
+  stretch: { alignSelf: 'stretch' },
+  hiddenGrip: { position: 'absolute', right: 0, width: 1, opacity: 0 },
+  transparent: { backgroundColor: 'transparent' },
+  grip: {
+    width: 36,
+    alignSelf: 'stretch',
+    marginRight: -6,
+    marginLeft: -6,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...(Platform.OS === 'web' ? { touchAction: 'none' } : {}),
+  },
+  lift: {
+    ...StyleSheet.absoluteFill,
+    left: -7,
+    right: -7,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#8373AD',
+    backgroundColor: '#211D30',
+  },
+  warning: { backgroundColor: '#291416', borderColor: '#FF9186' },
+  red: { color: '#FF9186' },
+  was: { fontFamily: fonts.medium, color: colors.onDarkAccent, fontSize: 12 },
   // Title (or free time) above its elapsed bar. The row's own minimum height stays put.
   details: { flex: 1, minWidth: 0, gap: 6 },
   mainline: { flexDirection: 'row', alignItems: 'center', gap: 9 },

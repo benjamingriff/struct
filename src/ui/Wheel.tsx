@@ -21,12 +21,14 @@ const pad = (n: number) => String(n).padStart(2, '0');
  * new key to show a value that changed elsewhere, which also drops any scroll still running.
  */
 function Column({
+  compact,
   initial,
   max,
   label,
   format,
   change,
 }: {
+  compact?: boolean;
   initial: number;
   max: number;
   label: string;
@@ -81,7 +83,7 @@ function Column({
         e.preventDefault?.();
         step(key === 'ArrowUp' ? 1 : -1);
       }}
-      style={s.column}
+      style={[s.column, compact && s.compactColumn]}
     >
       <ScrollView
         ref={scroll}
@@ -93,7 +95,7 @@ function Column({
         onScroll={onScroll}
         onLayout={() => place(centred.current, false)}
         style={webSnap}
-        contentContainerStyle={s.content}
+        contentContainerStyle={compact ? s.compactContent : s.content}
       >
         {Array.from({ length: max + 1 }, (_, n) => (
           // The column reads as one slider, so its numbers are for sight and touch only, never tab stops.
@@ -116,6 +118,7 @@ export function TimeWheels({
   value,
   change,
   label,
+  compact,
   maxHours,
   duration,
 }: {
@@ -123,6 +126,7 @@ export function TimeWheels({
   change: (minutes: number) => void;
   /** Read before "hours" and "minutes", like "Start" or "Bedtime". */
   label: string;
+  compact?: boolean;
   maxHours: 23 | 24;
   duration?: boolean;
 }) {
@@ -134,9 +138,10 @@ export function TimeWheels({
     change(parts.current.hours * 60 + parts.current.minutes);
   };
   return (
-    <View style={s.pair}>
-      <View pointerEvents="none" style={s.band} />
+    <View style={[s.pair, compact && s.compactPair]}>
+      <View pointerEvents="none" style={[s.band, compact && { top: ROW }]} />
       <Column
+        compact={compact}
         initial={first.hours}
         max={maxHours}
         label={label + ' hours'}
@@ -144,7 +149,14 @@ export function TimeWheels({
         change={(hours) => update({ hours })}
       />
       <Text style={duration ? s.unit : s.colon}>{duration ? 'hr' : ':'}</Text>
-      <Column initial={first.minutes} max={59} label={label + ' minutes'} format={pad} change={(minutes) => update({ minutes })} />
+      <Column
+        compact={compact}
+        initial={first.minutes}
+        max={59}
+        label={label + ' minutes'}
+        format={pad}
+        change={(minutes) => update({ minutes })}
+      />
       {duration ? <Text style={s.unit}>min</Text> : null}
     </View>
   );
@@ -155,6 +167,9 @@ const webSnap = Platform.OS === 'web' ? ({ scrollSnapType: 'y mandatory' } as Vi
 const webAlign = Platform.OS === 'web' ? ({ scrollSnapAlign: 'center' } as ViewStyle) : undefined;
 
 const s = StyleSheet.create({
+  compactPair: { height: ROW * 3, marginVertical: 4 },
+  compactColumn: { height: ROW * 3, flex: 1 },
+  compactContent: { paddingVertical: ROW },
   pair: { height: ROW * 5, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginVertical: 12 },
   band: { position: 'absolute', left: 0, right: 0, top: ROW * 2, height: ROW, borderRadius: 9, backgroundColor: '#29272F' },
   column: { height: ROW * 5, width: 92 },
