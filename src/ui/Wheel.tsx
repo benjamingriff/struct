@@ -68,13 +68,16 @@ function Column({
     <View
       accessible
       focusable
-      role="slider"
+      // iOS gives role="slider" no trait. Only 'adjustable' lets VoiceOver swipe up and down, which sends increment and
+      // decrement without declaring them; declared, they would also be listed as custom actions.
+      {...(Platform.OS === 'ios'
+        ? { accessibilityRole: 'adjustable' as const }
+        : { role: 'slider' as const, accessibilityActions: [{ name: 'increment' }, { name: 'decrement' }] })}
       aria-label={label}
       aria-valuemin={0}
       aria-valuemax={max}
       aria-valuenow={shown}
       aria-valuetext={format(shown)}
-      accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
       onAccessibilityAction={(e) => step(e.nativeEvent.actionName === 'increment' ? 1 : -1)}
       // Expo Web: arrow keys step a focused column, up for more as on any slider.
       onKeyDown={(e: { key?: string; nativeEvent: { key?: string }; preventDefault?: () => void }) => {

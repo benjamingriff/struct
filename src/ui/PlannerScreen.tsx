@@ -3,7 +3,7 @@ import { PanResponder, Platform, Pressable, StyleSheet, Text, View, useWindowDim
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { loadDay, type Planner, type Snapshot } from '../data/days.ts';
 import { PlannerError } from '../data/planner.ts';
-import { dateKey, localDay, navigateDay, tick, type Preview } from '../domain/day.ts';
+import { dateKey, localDay, navigateDay, tick, type DayState, type Preview } from '../domain/day.ts';
 import type { Block } from '../domain/types.ts';
 import { formatDayTitle } from '../domain/time.ts';
 import { useDay } from './useDay.ts';
@@ -24,15 +24,27 @@ type Props = {
   openSettings?: () => void;
 };
 
+const shown = (c: DayState) => +(c.selected ?? c.today);
+
 /** Day and its in-memory histories. Mount one per account so nothing displayed outlives it. */
 export function PlannerScreen({ planner, version, openSettings }: Props) {
-  const [clock, setClock] = useDay();
+  const [live, setClock] = useDay();
   const [histories] = useState(() => new Map<string, DayHistory>());
   const [reload, setReload] = useState(0);
+  // A new date remounts the day, so when midnight would change the date shown, it waits while a sheet, drag or
+  // editing session is open. The day it began on stays shown, frozen at its last minute, until that ends. Without
+  // one, the new day shows at once. Tomorrow becoming today keeps its date, so it goes live straight away.
+  const [pinned, setPinned] = useState(false);
+  const [held, setHeld] = useState(live);
+  const waiting = pinned && +live.today !== +held.today && shown(live) !== shown(held);
+  if (!waiting && held !== live) setHeld(live);
+  const clock = waiting ? held : live;
   const date = clock.selected ?? clock.today;
   const key = dateKey(date);
   const change = (step: -1 | 0 | 1) => {
-    setClock((c) => navigateDay(c, step));
+    // Held past midnight, step from the day on screen. The new today is still the earliest day it can reach.
+    if (waiting) setPinned(false);
+    setClock((c) => navigateDay(waiting ? { ...c, selected: date } : c, step));
     if (!step) setReload((r) => r + 1);
   };
   return (
@@ -46,6 +58,7 @@ export function PlannerScreen({ planner, version, openSettings }: Props) {
       navigate={change}
       openSettings={openSettings}
       reload={() => setReload((r) => r + 1)}
+      pin={setPinned}
     />
   );
 }
@@ -59,10 +72,12 @@ type SelectedProps = {
   navigate: (step: -1 | 0 | 1) => void;
   openSettings?: () => void;
   reload: () => void;
+  /** Told whether an edit is open, so the date can wait for it at midnight. */
+  pin: (pinned: boolean) => void;
 };
 
 // Each mount owns exactly one account and date, including pending reads, preview and the editing session.
-function SelectedDay({ planner, date, now, tomorrow, histories, navigate, openSettings, reload }: SelectedProps) {
+function SelectedDay({ planner, date, now, tomorrow, histories, navigate, openSettings, reload, pin }: SelectedProps) {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [baseline, setBaseline] = useState<Block[] | null>(null);
@@ -77,6 +92,9 @@ function SelectedDay({ planner, date, now, tomorrow, histories, navigate, openSe
   useEffect(() => {
     if (planner) void loadDay(planner, key).then(setSnapshot);
   }, [planner, key]);
+  const open = !!panel || editing;
+  useEffect(() => pin(open), [pin, open]);
+  useEffect(() => () => pin(false), [pin]);
   const day = snapshot?.day;
   const problem = snapshot?.problem;
   const readOnly = busy || !!problem;

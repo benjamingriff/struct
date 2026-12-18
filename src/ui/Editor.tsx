@@ -1,5 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { AccessibilityInfo, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { interval } from '../domain/edit.ts';
 import { destinations, place, type Destination, type Placement } from '../domain/placement.ts';
 import { plan, type Plan, type Chunk } from '../domain/planner.ts';
@@ -291,6 +291,23 @@ export function Shorten({ source, move, cancel, accept }: { source: Block; move:
   );
 }
 
+/**
+ * The form's validation message. Android reads it as a live region. iOS has none, so a changed message is announced,
+ * queued after whatever VoiceOver is reading. The first message shows with the sheet and is read with it.
+ */
+function Warning({ error, announcedRef }: { error?: string; announcedRef: RefObject<string | null | undefined> }) {
+  useEffect(() => {
+    if (announcedRef.current !== null && error && error !== announcedRef.current && Platform.OS === 'ios')
+      AccessibilityInfo.announceForAccessibilityWithOptions(error, { queue: true });
+    announcedRef.current = error;
+  }, [error, announcedRef]);
+  return error ? (
+    <Text accessibilityLiveRegion="polite" style={s.warn}>
+      {error}
+    </Text>
+  ) : null;
+}
+
 function position(day: Plan, d: Destination, first: boolean) {
   const title = (id: string) => day.blocks.find((b) => b.id === id)?.title;
   if (d.edge === 'end') return d.before ? 'Before ' + title(d.before) : 'End of day';
@@ -311,6 +328,8 @@ function Form({ day, now, start, source, save, close }: Omit<Props, 'chunks'> & 
   const [short, setShort] = useState<Selection | null>(null);
   // Opened from a grip and the form not yet shown: dismissing the order list returns to Day.
   const [grip, setGrip] = useState(start.kind === 'positions');
+  // The last error read out, kept across the time and order pages. Null until the form first shows.
+  const announced = useRef<string | null | undefined>(null);
   const back = () => {
     setGrip(false);
     setPage('form');
@@ -477,11 +496,7 @@ function Form({ day, now, start, source, save, close }: Omit<Props, 'chunks'> & 
           <View style={[s.check, locked(block) && s.selected]}>{locked(block) && <Tick color={colors.ink} />}</View>
         </Pressable>
       )}
-      {error && (
-        <Text accessibilityLiveRegion="polite" style={s.warn}>
-          {error}
-        </Text>
-      )}
+      <Warning error={error} announcedRef={announced} />
       <Action primary disabled={!changed || !!error} onPress={() => save(blocks)}>
         {adding ? (clear ? 'Keep time clear' : 'Add block') : 'Save'}
       </Action>

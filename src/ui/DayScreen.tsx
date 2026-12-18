@@ -14,6 +14,7 @@ import { LineIcon, Lock } from './icons.tsx';
 import { CheckButton, ChunkIconCircle, DayMarker, EarlierSummary, Progress, Rail, timeline as t } from './rows.tsx';
 import { Shorten, type EditorStart } from './Editor.tsx';
 import { useReorder } from './useReorder.ts';
+import { useReduceMotion } from './useReduceMotion.ts';
 import type { Bounds } from './targets.ts';
 
 type Props = {
@@ -36,6 +37,7 @@ export function DayScreen(props: Props) {
   const { day, now, preview, setPreview, baseline, onTick, readOnly, edit, emptyLabel } = props;
   const { bottom } = useSafeAreaInsets();
   const [earlierOpen, setEarlierOpen] = useState(false);
+  const reduceMotion = useReduceMotion();
   const enabled = !preview && !readOnly;
   const { scroll, follow, drag, handlers, cancel, accept, measure, layout, size, scrolled } = useReorder({ ...props, enabled });
   const editing = !!baseline || !!drag;
@@ -199,7 +201,7 @@ export function DayScreen(props: Props) {
             return (
               <Slide
                 key={key}
-                animate={!!drag?.move}
+                animate={!!drag?.move && !reduceMotion}
                 follow={r.kind === 'block' && drag?.source?.id === r.block.id ? follow : undefined}
                 measure={(b) => {
                   if (i === 0) measure('top', r.kind === 'wake' ? b.y + b.height : b.y);
@@ -219,6 +221,7 @@ export function DayScreen(props: Props) {
   );
 }
 
+/** A row that glides to its new place while a drag rearranges the day. Without `animate`, as under Reduce Motion, it snaps there. */
 function Slide({
   children,
   measure,

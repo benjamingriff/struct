@@ -7,7 +7,8 @@ export function Sheet({ cancel, children }: { cancel: () => void; children: Reac
   return (
     <Modal transparent onRequestClose={cancel}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={s.veil}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Dismiss" style={StyleSheet.absoluteFill} onPress={cancel} />
+        {/* VoiceOver reads by position, so an accessible backdrop above the sheet would be read first. It dismisses with escape. */}
+        <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={cancel} />
         <View onAccessibilityEscape={cancel} style={[s.sheet, { paddingBottom: Math.max(12, insets.bottom) }]}>
           <ScrollView keyboardShouldPersistTaps="handled">{children}</ScrollView>
         </View>
