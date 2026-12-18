@@ -1,22 +1,19 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { interval, propose, reorder, type Proposal } from '../domain/edit.ts';
+import { interval } from '../domain/edit.ts';
+import { destinations, place, type Destination, type Placement } from '../domain/placement.ts';
 import { plan, type Plan, type Chunk } from '../domain/planner.ts';
-import { firstFree, locked, moveLater } from '../domain/schedule.ts';
+import { firstFree, locked, moveLater, withLock } from '../domain/schedule.ts';
 import { fitSpan, formatClock, formatDuration, formatPaddedClock, setSpan, spanValue, type Span, type SpanField } from '../domain/time.ts';
-import type { Block, ChunkIcon } from '../domain/types.ts';
+import type { Block } from '../domain/types.ts';
 import { IconChoices } from './IconChoices.tsx';
 import { Sheet } from './Sheet.tsx';
-import { ChunkGlyph, Plus, Tick } from './icons.tsx';
+import { Chevron, LineIcon, Lock, Plus, Tick } from './icons.tsx';
 import { ChunkIconCircle } from './rows.tsx';
 import { colors, fonts } from './theme.ts';
 import { TimeWheels } from './Wheel.tsx';
 
-export type EditorStart =
-  | { kind: 'add'; at?: number }
-  | { kind: 'edit' | 'positions' | 'later'; block: Block }
-  | { kind: 'drop'; block: Block; before: string | null };
-
+export type EditorStart = { kind: 'add'; at?: number } | { kind: 'edit' | 'positions' | 'later'; block: Block };
 type Props = {
   day: Plan;
   now: number;
@@ -30,23 +27,23 @@ function Action({
   children,
   onPress,
   primary,
-  danger,
   disabled,
+  done,
 }: {
   children: ReactNode;
   onPress: () => void;
   primary?: boolean;
-  danger?: boolean;
   disabled?: boolean;
+  done?: boolean;
 }) {
   return (
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
       disabled={disabled}
-      style={[s.row, primary && s.primary, disabled && s.disabled]}
+      style={[s.row, (done || primary) && s.centered, primary && s.primary, disabled && s.disabled]}
     >
-      {typeof children === 'string' ? <Text style={[s.body, primary && s.bold, danger && s.danger]}>{children}</Text> : children}
+      {typeof children === 'string' ? <Text style={[s.body, primary && s.bold, done && s.on]}>{children}</Text> : children}
     </Pressable>
   );
 }
@@ -60,25 +57,43 @@ function Library({
   useEffect(() => {
     void chunks().then(setItems, () => setItems(null));
   }, [chunks]);
+
+  const [all, setAll] = useState(false);
+  const list = all ? items?.slice().sort((a, b) => a.title.localeCompare(b.title)) : items?.slice(0, 3);
   return (
-    <Sheet title="Add block" cancel={close}>
-      <Action onPress={() => choose({ title: '', duration: 30, icon: 'star' })}>
-        <Plus color="#fff" />
-        <Text style={s.body}>New one-off</Text>
-      </Action>
-      <Action onPress={() => choose({ title: 'Keep clear', duration: 15, icon: 'star' }, true)}>Ⅱ Keep time clear</Action>
-      <Text style={s.heading}>Reusable chunks</Text>
-      {items?.map((c) => (
+    <Sheet cancel={close}>
+      {!all && (
+        <>
+          <Action onPress={() => choose({ title: '', duration: 30, icon: 'star' })}>
+            <Plus color="#fff" />
+            <Text style={s.body}>New one-off</Text>
+          </Action>
+          <Action onPress={() => choose({ title: 'Keep clear', duration: 15, icon: 'star' }, true)}>
+            <Lock color="#fff" />
+            <Text style={s.body}>Keep time clear</Text>
+          </Action>
+          <Text style={s.heading}>Top chunks</Text>
+        </>
+      )}
+      {list?.map((c) => (
         <Action key={c.id} onPress={() => choose(c)}>
-          <ChunkGlyph icon={c.icon} color={colors.onDarkAccent} size={20} />
+          <ChunkIconCircle block={c} />
           <Text style={[s.body, s.flex]}>{c.title}</Text>
           <Text style={s.muted}>{formatDuration(c.duration)}</Text>
           <Plus color={colors.onDarkAccent} />
         </Action>
       ))}
-      {!items?.length ? (
-        <Text style={s.muted}>{items === null ? 'Could not load chunks' : items ? 'No saved chunks' : 'Loading…'}</Text>
-      ) : null}
+      {!items?.length && <Text style={s.muted}>{items === null ? 'Could not load chunks' : items ? 'No saved chunks' : 'Loading…'}</Text>}
+      {all ? (
+        <Action done onPress={() => setAll(false)}>
+          Done
+        </Action>
+      ) : (
+        <Action onPress={() => setAll(true)}>
+          <Text style={[s.body, s.flex, s.on]}>All chunks</Text>
+          <Chevron dir="right" color={colors.onDarkAccent} />
+        </Action>
+      )}
     </Sheet>
   );
 }
@@ -99,19 +114,34 @@ export function Editor({ day, now, start, chunks, save, close }: Props) {
         }}
       />
     );
-  return (
-    <Form
-      day={day}
-      now={now}
-      start={start}
-      source={source}
-      save={save}
-      close={close}
-      cancel={start.kind === 'add' ? () => setSource(null) : close}
-    />
-  );
-}
 
+  if (start.kind === 'later') {
+    const result = moveLater(day, source.id, now);
+    const next = result?.find((b) => b.id === source.id);
+    return (
+      <Sheet cancel={close}>
+        <Text style={s.heading}>Later today</Text>
+        {next && result ? (
+          <>
+            <View style={s.row}>
+              <Text style={[s.body, s.flex]}>{source.title}</Text>
+              <Text style={s.body}>{interval(next)}</Text>
+            </View>
+            <Action primary onPress={() => save(result)}>
+              Apply changes
+            </Action>
+          </>
+        ) : (
+          <Text style={s.muted}>No room left today</Text>
+        )}
+        <Action done onPress={close}>
+          Cancel
+        </Action>
+      </Sheet>
+    );
+  }
+  return <Form {...{ day, now, start, source, save, close }} />;
+}
 const fields: { key: SpanField; label: string }[] = [
   { key: 'start', label: 'Start' },
   { key: 'end', label: 'End' },
@@ -126,125 +156,10 @@ function fieldText(span: Span, field: SpanField) {
   return field === 'duration' ? formatDuration(value) : formatPaddedClock(value);
 }
 
-function Form({ day, now, start, source, save, close, cancel }: Omit<Props, 'chunks'> & { source: Block; cancel: () => void }) {
-  const [title, setTitle] = useState(source.title);
-  const [icon, setIcon] = useState<ChunkIcon>(source.icon);
-  const [icons, setIcons] = useState(false);
-  const [span, setSpanState] = useState<Span>({ start: source.start, end: source.end });
+function TimeEditor({ initial, cancel, done }: { initial: Span; cancel: () => void; done: (span: Span) => void }) {
+  const [span, setSpanState] = useState<Span>({ start: initial.start, end: initial.end });
   const [field, setField] = useState<SpanField>('duration');
-  // A preset or a field switch remounts the wheels, dropping any scroll still running from before.
   const [wheels, setWheels] = useState(0);
-  const [fixed, setFixed] = useState(source.timing === 'fixed');
-  const [positions, setPositions] = useState(start.kind === 'positions');
-  const [decision, setDecision] = useState<Proposal | null>(() =>
-    start.kind === 'drop' ? reorder(day, source.id, start.before, now) : null,
-  );
-  const [choice, setChoice] = useState<Block[] | null>(null);
-  const clear = source.timing === 'clear',
-    adding = start.kind === 'add';
-  // The block keeps its own copy of the name and icon, so editing it never changes the chunk it came from.
-  const draft: Block = {
-    ...source,
-    title: title.trim(),
-    icon,
-    start: span.start,
-    end: span.end,
-    timing: clear ? 'clear' : fixed ? 'fixed' : source.timing === 'fixed' ? 'flexible' : source.timing,
-  };
-  const valid = span.end > span.start && plan.shape.blocks.element.safeParse(draft).success;
-  const proposal = valid ? propose(day, draft) : null;
-  const collision = proposal && !Array.isArray(proposal) ? proposal.reason : null;
-  const back = () => {
-    if (start.kind === 'drop') close();
-    else setDecision(null);
-  };
-  const commit = (blocks: Block[]) => {
-    save(blocks);
-    close();
-  };
-  const later = start.kind === 'later';
-  const review = later ? moveLater(day, source.id, now) : (choice ?? (Array.isArray(decision) ? decision : null));
-  if (review || later) {
-    const old = new Map(day.blocks.map((b) => [b.id, b]));
-    const changes = review?.filter((b) => {
-      const prev = old.get(b.id);
-      return (
-        !prev ||
-        b.start !== prev.start ||
-        b.end !== prev.end ||
-        b.title !== prev.title ||
-        b.icon !== prev.icon ||
-        locked(b) !== locked(prev)
-      );
-    });
-    return (
-      <Sheet
-        title={later ? 'Later today' : positions || start.kind === 'drop' ? 'Review order' : 'Review new times'}
-        cancel={later ? close : choice ? () => setChoice(null) : back}
-      >
-        {changes?.map((b) => (
-          <View key={b.id} style={s.row}>
-            <Text style={[s.body, s.flex]}>{b.title}</Text>
-            <Text style={s.body}>{interval(b)}</Text>
-          </View>
-        ))}
-        {review && changes?.length ? (
-          <Action primary onPress={() => commit(review)}>
-            Apply changes
-          </Action>
-        ) : (
-          <Text style={s.muted}>{later ? 'No room left today' : 'No times change'}</Text>
-        )}
-      </Sheet>
-    );
-  }
-  if (decision && !Array.isArray(decision)) {
-    const order = positions || start.kind === 'drop';
-    return (
-      <Sheet title={order ? 'Order won’t fit' : 'Time conflict'} cancel={back}>
-        <Text style={s.body}>
-          {draft.title} · {interval(draft)}
-        </Text>
-        <Text style={s.warn}>{decision.reason}</Text>
-        {decision.choices.map((option) => (
-          <Action key={option.label} onPress={() => setChoice(option.blocks)}>
-            {option.label}
-          </Action>
-        ))}
-        {!decision.choices.length ? <Text style={s.muted}>Try a shorter block or a different start.</Text> : null}
-        {!order ? (
-          <Action primary onPress={back}>
-            Edit times
-          </Action>
-        ) : null}
-      </Sheet>
-    );
-  }
-  if (positions) {
-    const others = day.blocks.filter((b) => b.id !== source.id && b.end > now).sort((a, b) => a.start - b.start);
-    const move = (before: string | null) => {
-      const result = reorder(day, source.id, before, now);
-      if (result) setDecision(result);
-      else close();
-    };
-    return (
-      <Sheet title={'Move ' + source.title} cancel={start.kind === 'positions' ? close : () => setPositions(false)}>
-        {others.map((b) => (
-          <Action key={b.id} onPress={() => move(b.id)}>
-            <Text style={[s.body, s.flex]}>Before {b.title}</Text>
-            <Text style={s.muted}>{formatClock(b.start)}</Text>
-          </Action>
-        ))}
-        <Action onPress={() => move(null)}>At the end</Action>
-      </Sheet>
-    );
-  }
-  const changed =
-    draft.start !== source.start ||
-    draft.end !== source.end ||
-    draft.title !== source.title ||
-    draft.icon !== source.icon ||
-    fixed !== (source.timing === 'fixed');
   // The wheels never show a number the block doesn't have, so an end or duration they can't show is brought into range first.
   const show = (next: SpanField) => {
     setSpanState((now) => fitSpan(now, next));
@@ -253,52 +168,17 @@ function Form({ day, now, start, source, save, close, cancel }: Omit<Props, 'chu
   };
   const duration = span.end - span.start;
   return (
-    <Sheet title={clear ? 'Keep time clear' : adding ? 'Add block' : 'Edit block'} cancel={cancel}>
-      {!clear ? (
-        <View style={s.name}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={'Icon, ' + icon}
-            accessibilityHint="Shows the icon choices"
-            accessibilityState={{ expanded: icons }}
-            hitSlop={8}
-            onPress={() => setIcons(!icons)}
-          >
-            <ChunkIconCircle block={{ icon }} size={32} />
-          </Pressable>
-          <TextInput
-            value={title}
-            onChangeText={setTitle}
-            placeholder="Block name"
-            placeholderTextColor="#AAA5B5"
-            accessibilityLabel="Block name"
-            style={s.input}
-            autoFocus={!title}
-            maxLength={256}
-          />
-        </View>
-      ) : null}
-      {icons && !clear ? (
-        <IconChoices
-          value={icon}
-          choose={(next) => {
-            setIcon(next);
-            setIcons(false);
-          }}
-        />
-      ) : null}
+    <Sheet cancel={cancel}>
       <View style={s.fields}>
         {fields.map(({ key, label }) => {
-          const off = key === 'start' && fixed;
           return (
             <Pressable
               key={key}
               accessibilityRole="button"
               accessibilityLabel={label + ', ' + fieldText(span, key)}
-              accessibilityState={{ selected: field === key, disabled: off }}
-              disabled={off}
+              accessibilityState={{ selected: field === key }}
               onPress={() => show(key)}
-              style={[s.field, off && s.disabled]}
+              style={s.field}
             >
               <Text style={[s.muted, field === key && s.on]}>{label}</Text>
               <Text style={[s.value, field === key && s.on]}>{fieldText(span, key)}</Text>
@@ -308,6 +188,7 @@ function Form({ day, now, start, source, save, close, cancel }: Omit<Props, 'chu
         })}
       </View>
       <TimeWheels
+        compact
         key={field + wheels}
         value={spanValue(span, field)}
         change={(value) => setSpanState((now) => setSpan(now, field, value))}
@@ -332,60 +213,30 @@ function Form({ day, now, start, source, save, close, cancel }: Omit<Props, 'chu
           </Pressable>
         ))}
       </View>
-      {!clear ? (
-        <Pressable
-          accessibilityRole="checkbox"
-          aria-checked={fixed}
-          style={s.row}
-          onPress={() => {
-            if (!fixed && field === 'start') show('duration');
-            setFixed(!fixed);
-          }}
-        >
-          <Text style={[s.body, s.flex]}>Fixed start</Text>
-          <View style={s.check}>{fixed ? <Tick color={colors.onDarkAccent} /> : null}</View>
-        </Pressable>
-      ) : null}
-      {!adding && !locked(source) && source.end > now ? (
-        <Action disabled={changed} onPress={() => setPositions(true)}>
-          Change order
-        </Action>
-      ) : null}
-      {collision || !valid ? (
-        <Text accessibilityLiveRegion="polite" style={s.warn}>
-          {collision ?? (!title.trim() ? 'Enter a name' : span.end <= span.start ? 'End must be after start' : 'Choose another time')}
-        </Text>
-      ) : null}
-      <Action
-        primary
-        disabled={!proposal || (!adding && !changed)}
-        onPress={() => {
-          if (Array.isArray(proposal)) commit(proposal);
-          else setDecision(proposal);
-        }}
-      >
-        {collision ? 'Review conflict' : adding ? (clear ? 'Keep clear' : 'Add block') : 'Save'}
+
+      <Action done onPress={() => done(span)}>
+        Done
       </Action>
-      {!adding ? (
-        <Action danger onPress={() => commit(day.blocks.filter((b) => b.id !== source.id))}>
-          {clear ? 'Release time' : 'Remove block'}
-        </Action>
-      ) : null}
     </Sheet>
   );
 }
 
 const s = StyleSheet.create({
   row: {
-    minHeight: 50,
+    minHeight: 48,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderColor: '#38343D',
   },
+  centered: { justifyContent: 'center', borderBottomWidth: 0 },
+  identity: { borderBottomWidth: 0 },
+  caption: { marginLeft: 42, color: '#CAC5D2', fontSize: 14, fontFamily: fonts.medium },
+  struck: { textDecorationLine: 'line-through' },
+  selected: { backgroundColor: colors.onDarkAccent },
   flex: { flex: 1 },
-  primary: { backgroundColor: colors.onDarkAccent, justifyContent: 'center', borderRadius: 10, marginVertical: 12 },
+  primary: { backgroundColor: colors.onDarkAccent, justifyContent: 'center', borderRadius: 10, marginTop: 12 },
   disabled: { opacity: 0.38 },
   body: { fontSize: 16, fontFamily: fonts.semibold, color: '#fff' },
   bold: { fontFamily: fonts.bold, color: '#100F15' },
@@ -397,7 +248,7 @@ const s = StyleSheet.create({
   input: { flex: 1, fontSize: 19, fontFamily: fonts.semibold, color: '#fff', paddingVertical: 12 },
   fields: { flexDirection: 'row', gap: 4, borderBottomWidth: 1, borderColor: '#38343D' },
   field: { flex: 1, alignItems: 'center', gap: 6, paddingTop: 16, paddingBottom: 13 },
-  value: { fontSize: 23, fontFamily: fonts.semibold, color: '#fff', fontVariant: ['tabular-nums'], letterSpacing: -0.6 },
+  value: { fontSize: 19, fontFamily: fonts.semibold, color: '#fff', fontVariant: ['tabular-nums'], letterSpacing: -0.6 },
   on: { color: colors.onDarkAccent },
   underline: { position: 'absolute', left: '6%', right: '6%', bottom: -1, height: 2, backgroundColor: colors.onDarkAccent },
   presets: { flexDirection: 'row', gap: 4, paddingBottom: 9, borderBottomWidth: 1, borderColor: '#38343D' },
@@ -414,3 +265,226 @@ const s = StyleSheet.create({
     alignItems: 'center',
   },
 });
+
+export type Move = Extract<Placement, { block: Block }>;
+const lengthText = (b: Block) => formatDuration(b.end - b.start);
+
+export function Shorten({ source, move, cancel, accept }: { source: Block; move: Move; cancel: () => void; accept: () => void }) {
+  const { block, blocks } = move;
+  const next = blocks.find((b) => b.start >= block.end);
+  return (
+    <Sheet cancel={cancel}>
+      <View style={[s.name, s.identity]}>
+        {block.timing === 'clear' ? <Lock color={colors.onDarkAccent} /> : <ChunkIconCircle block={block} size={32} />}
+        <Text style={[s.body, s.flex]}>{block.title}</Text>
+        <Text style={s.muted}>
+          <Text style={s.struck}>{lengthText(source)}</Text> → <Text style={s.body}>{lengthText(block)}</Text>
+        </Text>
+      </View>
+      <Text style={s.caption}>
+        {interval(block)} · {next ? 'Before ' + next.title : 'Before bedtime'}
+      </Text>
+      <Action primary onPress={accept}>
+        Shorten and Move
+      </Action>
+    </Sheet>
+  );
+}
+
+function position(day: Plan, d: Destination, first: boolean) {
+  const title = (id: string) => day.blocks.find((b) => b.id === id)?.title;
+  if (d.edge === 'end') return d.before ? 'Before ' + title(d.before) : 'End of day';
+  if (first || !d.after) return 'First';
+  if (!d.before) return 'Last';
+  return d.from === d.to ? 'Before ' + title(d.before) : 'After ' + title(d.after);
+}
+
+type Selection = { key: string; input: Block; move: Move };
+
+function Form({ day, now, start, source, save, close }: Omit<Props, 'chunks'> & { source: Block }) {
+  const adding = start.kind === 'add';
+  const clear = source.timing === 'clear';
+  const [draft, setDraft] = useState(source);
+  const [icons, setIcons] = useState(false);
+  const [page, setPage] = useState<'form' | 'time' | 'order'>(start.kind === 'positions' ? 'order' : 'form');
+  const [choice, setChoice] = useState<Selection | null>(null);
+  const [short, setShort] = useState<Selection | null>(null);
+  // Opened from a grip and the form not yet shown: dismissing the order list returns to Day.
+  const [grip, setGrip] = useState(start.kind === 'positions');
+  const back = () => {
+    setGrip(false);
+    setPage('form');
+  };
+  const choose = (selection: Selection) => {
+    setDraft({ ...selection.move.block, title: draft.title });
+    setChoice(selection);
+    setShort(null);
+    back();
+  };
+  const block = { ...draft, title: draft.title.trim() };
+  if (page === 'time')
+    return (
+      <TimeEditor
+        initial={draft}
+        cancel={back}
+        done={(span) => {
+          if (span.start !== draft.start || span.end !== draft.end) {
+            const updated = { ...draft, ...span };
+            // A duration adjustment at the same insertion point may still need to push neighbours.
+            const result = choice && span.start === draft.start && place(day, updated, choice.key, now);
+            setChoice(
+              choice && result && result.kind === 'full' && result.block.start === span.start
+                ? { key: choice.key, input: updated, move: result }
+                : null,
+            );
+            setDraft(!adding && span.start !== draft.start ? withLock(updated, false) : updated);
+          }
+          back();
+        }}
+      />
+    );
+  if (short) return <Shorten source={draft} move={short.move} cancel={() => setShort(null)} accept={() => choose(short)} />;
+  if (page === 'order') {
+    const targets = destinations(day, block, now);
+    const leave = grip ? close : back;
+    return (
+      <Sheet cancel={leave}>
+        {targets.map((d, index) => {
+          const move = place(day, block, d.key, now);
+          const label = position(day, d, index === 0);
+          if (move.kind === 'impossible' || move.kind === 'unchanged')
+            return (
+              <View key={d.key} accessible style={s.row}>
+                <Text style={[s.muted, s.flex]}>{label}</Text>
+                <Text style={[s.muted, s.flex]}>{move.kind === 'impossible' ? move.reason : interval(block) + ' · Current'}</Text>
+              </View>
+            );
+          const selection = { key: d.key, input: block, move };
+          return (
+            <Action key={d.key} onPress={() => (move.kind === 'shorten' ? setShort(selection) : choose(selection))}>
+              <Text style={[s.body, s.flex]}>{label}</Text>
+              <Text style={[s.muted, move.kind === 'shorten' && s.danger]}>
+                {move.kind === 'shorten' ? 'Shorten · ' : ''}
+                {interval(move.block)}
+              </Text>
+            </Action>
+          );
+        })}
+        {!targets.length && <Text style={s.warn}>No positions available</Text>}
+        <Action done onPress={leave}>
+          Done
+        </Action>
+      </Sheet>
+    );
+  }
+  // Always replay against the committed day. Never chain shifts from an abandoned destination.
+  const replay = choice && place(day, choice.input, choice.key, now);
+  const move = replay && 'blocks' in replay ? replay : null;
+  const others = (move?.blocks ?? day.blocks).filter((b) => b.id !== source.id);
+  const blocks = [...others, block].sort((a, b) => a.start - b.start);
+  const collision = others.find((b) => b.start < block.end && block.start < b.end);
+  const changed =
+    adding ||
+    source.title !== block.title ||
+    source.icon !== block.icon ||
+    source.start !== block.start ||
+    source.end !== block.end ||
+    locked(source) !== locked(block);
+  function validationError() {
+    if (choice && (!move || move.block.start !== block.start || move.block.end !== block.end || move.kind !== choice.move.kind))
+      return 'Choose a new position';
+    if (block.start < day.wake) return 'Day starts at ' + formatClock(day.wake);
+    if ((adding || block.start !== source.start) && block.start < now) return 'Choose a time from now';
+    if (block.end <= block.start) return 'End must be after start';
+    if (block.end > day.bed) return 'Bedtime is ' + formatClock(day.bed);
+    if (collision) return collision.title + ' occupies ' + interval(collision);
+    if (!block.title) return 'Enter a name';
+    if (!plan.safeParse({ ...day, blocks }).success) return 'Check the block details';
+  }
+  const error = validationError();
+  return (
+    <Sheet cancel={close}>
+      <View style={s.name}>
+        {clear ? (
+          <>
+            <Lock color={colors.onDarkAccent} open={!locked(block)} />
+            <Text style={[s.body, s.flex]}>Keep time clear</Text>
+          </>
+        ) : (
+          <>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Choose icon"
+              aria-expanded={icons}
+              hitSlop={6}
+              onPress={() => setIcons(!icons)}
+            >
+              <ChunkIconCircle block={draft} size={32} />
+            </Pressable>
+            <TextInput
+              value={draft.title}
+              onChangeText={(title) => setDraft({ ...draft, title })}
+              placeholder="Block name"
+              placeholderTextColor="#AAA5B5"
+              accessibilityLabel="Block name"
+              style={s.input}
+              autoFocus={!source.title}
+              maxLength={256}
+            />
+          </>
+        )}
+        {!adding && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={clear ? 'Release time' : 'Remove block'}
+            hitSlop={10}
+            onPress={() => save(day.blocks.filter((b) => b.id !== source.id))}
+          >
+            <LineIcon name="bin" color="#FF9186" />
+          </Pressable>
+        )}
+      </View>
+      {icons && (
+        <IconChoices
+          value={draft.icon}
+          choose={(icon) => {
+            setDraft({ ...draft, icon });
+            setIcons(false);
+          }}
+        />
+      )}
+      <Action onPress={() => setPage('time')}>
+        <Text style={[s.body, s.flex]}>Time</Text>
+        <Text style={[s.muted, s.on]}>
+          {formatClock(block.start)} to {formatClock(block.end)}
+        </Text>
+        <Chevron dir="right" color={colors.onDarkAccent} />
+      </Action>
+      {!adding && source.start >= now && (
+        <Action disabled={!block.title || block.end <= block.start} onPress={() => setPage('order')}>
+          <Text style={[s.body, s.flex]}>Change order</Text>
+          <Chevron dir="right" color="#fff" />
+        </Action>
+      )}
+      {(!clear || !adding) && (
+        <Pressable
+          accessibilityRole="checkbox"
+          aria-checked={locked(block)}
+          style={s.row}
+          onPress={() => setDraft(withLock(draft, !locked(draft)))}
+        >
+          <Text style={[s.body, s.flex]}>Fixed start</Text>
+          <View style={[s.check, locked(block) && s.selected]}>{locked(block) && <Tick color={colors.ink} />}</View>
+        </Pressable>
+      )}
+      {error && (
+        <Text accessibilityLiveRegion="polite" style={s.warn}>
+          {error}
+        </Text>
+      )}
+      <Action primary disabled={!changed || !!error} onPress={() => save(blocks)}>
+        {adding ? (clear ? 'Keep time clear' : 'Add block') : 'Save'}
+      </Action>
+    </Sheet>
+  );
+}

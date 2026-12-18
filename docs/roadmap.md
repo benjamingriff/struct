@@ -4,7 +4,7 @@ Use the [product brief](product.md) to evaluate requests and the [launch checkli
 
 ## Implemented
 
-Day shows progress and explicit completion. Plan opens the editor with time wheels, reusable chunks, fixed starts, protected breaks, reorder, Later and Undo. Swipe between today and future days. Local planning works offline. Configured builds offer Apple sign-in, a separate account planner, opt-in copying and authenticated MCP. The connected offline cache is read-only.
+Day shows progress and explicit completion. Tap to edit with linked time wheels, reusable chunks, fixed starts and protected breaks. Hold to move or use Change order. Later, Clear day, Undo and Redo work on the same timeline. Swipe between today and future days. Local planning works offline. Configured builds offer Apple sign-in, a separate account planner, opt-in copying and authenticated MCP. The connected offline cache is read-only.
 
 The server supports [targeted MCP edits](mcp.md#editing-blocks) for existing blocks. One request can extend lunch and move the next task together without replacing the rest of the day. Hosted connectors need a [server deployment](deploy.md) to pick up changes.
 
@@ -12,8 +12,8 @@ The server supports [targeted MCP edits](mcp.md#editing-blocks) for existing blo
 
 | Outcome | What to test |
 | --- | --- |
-| Make editing intuitive | Compare the current Plan button with direct editing. Try a visible Add block, tap to edit and hold to reorder. Keep a non-drag alternative. Ticking, scrolling and swiping must never accidentally move a block. **Choose the interaction before changing Day.** |
-| Try a day and start over | Offer an optional interactive example from first use. Leaving it discards all demo changes. No real saves, uploads or alerts. Clear day affects only the selected date, retains chunks and preferences, cancels its alerts and offers Undo. |
+| Make editing intuitive | Verify [direct editing](../designs/archive/direct-editing/README.md) on iPhone. Check VoiceOver, long holds, edge scrolling and cancellation. Confirm that ticking, scrolling and changing days never accidentally move a block. |
+| Try a day and start over | Offer an optional interactive example from first use. Leaving it discards all demo changes. No real saves, uploads or alerts. When alerts land, cancel them for the cleared date and restore them on Undo. |
 | Trust individual alerts | Choose start and finish independently. Default off, with a notification or an explicitly authorised alarm on supported phones. Test advance reminders, denial, moving, finishing, deleting, clearing, undo and clock changes. Never imply an unscheduled alarm is armed. |
 | Prove guest agent access | Prototype phone approval with a real remote MCP client using test data. Test revocation, expiry, offline proposals and stale edits. Decide sharing scope and retention before any real data flows. See [proposed flow](architecture.md#proposed-guest-connection). |
 | Prepare optional sync and release | Test Apple and add Google. Prove sign-out, recovery, deletion and account isolation. Work through naming, distribution, privacy and production readiness in parallel. |

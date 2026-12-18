@@ -131,6 +131,10 @@ export function Lock({ color, open = false }: P & { open?: boolean }) {
 
 /** 24pt line symbols from the settings design: the account, the chunk library, the cloud copy and a row's chevron. */
 const symbols = {
+  bin: 'M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7',
+  undo: 'M9 5l-6 6 6 6M3 11h11q6 0 6 7',
+  redo: 'M15 5l6 6-6 6M21 11H10q-6 0-6 7',
+  grip: 'M3 7h18M3 12h18M3 17h18',
   person: 'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M4 21v-2a8 6 0 0 1 16 0v2',
   library: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
   cloud: 'M6 18a5 5 0 0 1-.5-10 7 7 0 0 1 13 2A4 4 0 0 1 18 18z',

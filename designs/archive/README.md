@@ -1,5 +1,11 @@
 # Struct design history
 
+## Direct editing on Day
+
+[Approved design and prototypes](direct-editing/README.md) · [Day](direct-editing/day/day.png) · [Add](direct-editing/day/add.png) · [Block editor](direct-editing/day/quick.png) · [Time](direct-editing/day/time.png) · [Changes](direct-editing/day/saved.png) · [Clear day](direct-editing/day/confirm.png) · [Gap start](direct-editing/gap/393-0-start.png) · [Gap end](direct-editing/gap/393-0-end.png) · [Shorter preview](direct-editing/shorten/393-apreview.png) · [Confirmation](direct-editing/shorten/393-arelease.png)
+
+The screenshots here come from the signed-off prototypes. The written decisions take precedence over the comparison controls and earlier interactions in the demos.
+
 ## Time pickers
 
 We chose [A · Tabs](../time-picker/A.png): Start, End and Duration stay visible above one pair of snapping hour and minute wheels, with duration presets underneath. A new start keeps the duration. A new end or duration keeps the start. The other two options were [B · Rows](../time-picker/B.png) and [C · Pairs](../time-picker/C.png). Open the [self-contained prototype](../time-picker/index.html) offline to try all three.

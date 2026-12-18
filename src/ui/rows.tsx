@@ -4,7 +4,7 @@ import type { Block } from '../domain/types.ts';
 import { chunkTint, colors, fonts } from './theme.ts';
 import { Chevron, ChunkGlyph, Moon, Sun, Tick } from './icons.tsx';
 
-// Building blocks of the black timeline shared by Day and Planning: a time column,
+// Building blocks of the Day timeline: a time column,
 // an icon rail, then the row's content and a 24pt trailing slot.
 
 export function ChunkIconCircle({ block, size = 28 }: { block: Pick<Block, 'icon'>; size?: number }) {
@@ -35,6 +35,9 @@ export function CheckButton({ done, current, onPress, label }: { done: boolean; 
   return (
     <Pressable
       onPress={onPress}
+      // A hold on the tick consumes the press without starting a drag or toggling completion.
+      delayLongPress={420}
+      onLongPress={() => {}}
       disabled={!onPress}
       hitSlop={12}
       accessibilityRole="checkbox"
@@ -87,7 +90,7 @@ export function EarlierSummary({ blocks, open, onToggle }: { blocks: Block[]; op
   );
 }
 
-/** Row, column and text styles both modes share, so switching mode keeps every row in place. */
+/** Shared measurements keep rows in place when editing starts. */
 export const timeline = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 9, minHeight: 44 },
   task: { minHeight: 60 },
